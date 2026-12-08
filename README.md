@@ -1,0 +1,1 @@
+# smartway-infra-config
