@@ -54,13 +54,14 @@ resource "aws_iam_role_policy" "develop" {
     { Sid = "ReadSharedNetwork", Effect = "Allow", Action = ["s3:GetObject"], Resource = "${local.bucket}/shared-network/terraform.tfstate" },
     { Sid = "ReleaseDevelopLock", Effect = "Allow", Action = ["s3:DeleteObject"], Resource = "${local.bucket}/develop/terraform.tfstate.tflock" },
     { Sid = "RegionalRefreshMetadata", Effect = "Allow", Action = [
+      "ecs:DescribeTaskDefinition",
       "ec2:DescribeVpcs", "ec2:DescribeSubnets", "ec2:DescribeSecurityGroups", "ec2:DescribeSecurityGroupRules", "ec2:DescribeVpcEndpoints",
       "rds:DescribeDBInstances", "rds:DescribeDBSubnetGroups", "rds:ListTagsForResource",
       "elasticloadbalancing:DescribeLoadBalancers", "elasticloadbalancing:DescribeLoadBalancerAttributes", "elasticloadbalancing:DescribeListeners", "elasticloadbalancing:DescribeListenerAttributes", "elasticloadbalancing:DescribeTargetGroups", "elasticloadbalancing:DescribeTargetGroupAttributes", "elasticloadbalancing:DescribeTargetHealth", "elasticloadbalancing:DescribeTags",
       "application-autoscaling:DescribeScalableTargets", "application-autoscaling:DescribeScalingPolicies", "application-autoscaling:ListTagsForResource",
       "cloudwatch:DescribeAlarms", "cloudwatch:ListTagsForResource", "logs:DescribeLogGroups", "logs:ListTagsForResource", "logs:ListTagsLogGroup"
     ], Resource = "*", Condition = { StringEquals = { "aws:RequestedRegion" = "us-east-1" } } },
-    { Sid = "ReadDevelopECS", Effect = "Allow", Action = ["ecs:DescribeClusters", "ecs:DescribeServices", "ecs:DescribeTaskDefinition", "ecs:ListTagsForResource"], Resource = ["arn:aws:ecs:us-east-1:${local.account}:cluster/smartway-develop", local.service, "arn:aws:ecs:us-east-1:${local.account}:task-definition/smartway-develop-*:*"] },
+    { Sid = "ReadDevelopECS", Effect = "Allow", Action = ["ecs:DescribeClusters", "ecs:DescribeServices", "ecs:ListTagsForResource"], Resource = ["arn:aws:ecs:us-east-1:${local.account}:cluster/smartway-develop", local.service, "arn:aws:ecs:us-east-1:${local.account}:task-definition/smartway-develop-*:*"] },
     { Sid = "ReadExistingTaskRoles", Effect = "Allow", Action = ["iam:GetRole", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:GetRolePolicy"], Resource = ["arn:aws:iam::${local.account}:role/smartway-develop-api-execution", "arn:aws:iam::${local.account}:role/smartway-develop-migration-execution", "arn:aws:iam::${local.account}:role/smartway-develop-application"] },
     { Sid = "ReadAppSecretMetadata", Effect = "Allow", Action = ["secretsmanager:DescribeSecret", "secretsmanager:GetResourcePolicy"], Resource = "arn:aws:secretsmanager:us-east-1:${local.account}:secret:smartway-develop/app-database-*" },
     { Sid = "ReadDNS", Effect = "Allow", Action = ["route53:GetHostedZone", "route53:ListResourceRecordSets"], Resource = "arn:aws:route53:::hostedzone/Z05344512HXCGR0U0YRAP" },
