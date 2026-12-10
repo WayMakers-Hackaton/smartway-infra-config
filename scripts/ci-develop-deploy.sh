@@ -25,11 +25,11 @@ digest=$(aws ecr describe-images --repository-name smartway-develop-backend --im
 jq --arg digest "$digest" '.image_digest=$digest' "$work/input.tfvars.json" > "$work/deploy.tfvars.json"
 terraform -chdir=environments/develop init -input=false -lockfile=readonly -backend-config="bucket=$STATE_BUCKET" -backend-config=key=develop/terraform.tfstate -backend-config="region=$AWS_REGION" -backend-config=encrypt=true -backend-config=use_lockfile=true
 terraform -chdir=environments/develop plan -no-color -input=false -var-file="$work/deploy.tfvars.json" -out="$work/review.tfplan" > "$work/review.txt"
-python3 scripts/review-ci-rollout.py environments/develop "$work/review.tfplan"
 key="plans/develop/$GITHUB_RUN_ID/$INFRA_COMMIT.tfplan"
 aws s3 cp "$work/review.tfplan" "s3://$STATE_BUCKET/$key" --sse AES256 --only-show-errors
 aws s3 cp "$work/review.txt" "s3://$STATE_BUCKET/$key.txt" --sse AES256 --only-show-errors
 printf 'Backend: %s\nInfra: %s\nImage: %s\nPrivate plan: %s\n' "$GITHUB_SHA" "$INFRA_COMMIT" "$digest" "$key" >> "$GITHUB_STEP_SUMMARY"
+python3 scripts/review-ci-rollout.py environments/develop "$work/review.tfplan"
 terraform -chdir=environments/develop apply -no-color -input=false "$work/review.tfplan"
 python3 scripts/verify-service.py environments/develop
 python3 scripts/smoke-api.py https://smartway-develop.devopsenac.com

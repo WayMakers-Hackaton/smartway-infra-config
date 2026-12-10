@@ -26,7 +26,7 @@ def main():
             raise SystemExit('Staged operator deployment required: ' + resource['address'])
         before, after = change.get('before'), change.get('after')
         if not before or not after:
-            raise SystemExit('CI cannot create or remove foundation/application resources')
+            raise SystemExit('CI cannot create or remove existing resources: ' + resource['address'] + ' ' + repr(change['actions']))
         if resource['type'] == 'aws_ecs_task_definition':
             for key in ['execution_role_arn', 'task_role_arn', 'cpu', 'memory', 'network_mode', 'runtime_platform', 'volume']:
                 if before.get(key) != after.get(key):
