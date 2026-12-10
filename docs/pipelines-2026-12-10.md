@@ -1,47 +1,45 @@
-# Pipelines — 10/12/2026
+# Pipelines validadas — 10/12/2026
+
+O CI e o deploy completo de develop foram executados com sucesso. Produção permanece com operação manual pelo roteiro operacional.
 
 ## Código publicado
 
-- Backend: `feat/backend-runtime-security`, commit `d28a4637a3d0529542fe00cdb54ccedfb48e7bd3`.
-- Infraestrutura: `main`, implementação da action no commit `6125ca500fa8299d14ccb88e6628ecaba11ffe53`.
-- Não foi feito merge da feature. O gatilho automático de develop passa a valer quando a feature for integrada em `develop`.
-- Produção continua manual pelo roteiro operacional. As Actions de produção ainda precisam de uma role e de variáveis próprias antes de serem usadas; a role desta etapa atende somente develop.
+- Backend: `feat/backend-runtime-security`, commit `57837249e1660e02629edcb350512ea5ad3bba5d`, no [PR rascunho #10](https://github.com/WayMakers-Hackaton/smartway-backend/pull/10), com destino a `develop`.
+- Infraestrutura: commits publicados diretamente em `main`, conforme autorizado.
+- Action de deploy fixada no commit `19a2aa43a546b867bf277924bf801661dd2d704a` da infra.
+- A execução inicial foi manual a partir da feature. O gatilho automático a cada push em `develop` passa a valer após integrar o PR. Não foi feito merge.
 
-## Validação concluída
+## Evidências
 
-- [Infra CI: seis jobs aprovados](https://github.com/WayMakers-Hackaton/smartway-infra-config/actions/runs/48600257667): scripts e os cinco roots Terraform, incluindo testes dos ambientes.
-- [Backend: Maven verify e build/scan aprovados](https://github.com/WayMakers-Hackaton/smartway-backend/actions/runs/48600413951), no commit final da feature. O job de deploy desta execução ainda não começou.
-- Seis testes locais do guard de rollout aprovados, incluindo a rejeição de alterações de banco, roles, comandos, produção e desativação da retenção das revisões.
-- OIDC do backend autenticou e publicou imagens no ECR nas tentativas anteriores. O plano chegou a ser aprovado pelo guard, sem alterações de banco/rede/IAM da aplicação.
-- A role recebeu somente leituras adicionais necessárias ao refresh: `GetResourcePolicy` do segredo de develop e `DescribeTaskDefinition` na região.
-- A tentativa de desativar a revisão antiga foi negada pela AWS. A solução aplicada preserva as revisões: `skip_destroy=true` e `create_before_destroy`. A role não possui `DeregisterTaskDefinition`.
-- A configuração de retenção foi aplicada em develop como alteração de metadados: zero recursos criados, um alterado e zero destruídos. A API permanece na revisão 4 enquanto a pipeline aguarda.
-- Produção foi conferida por leitura: revisão `smartway-production-api:2`, uma tarefa saudável, readiness/liveness UP, duas rotas e JSON UTF-8 com “Praça Central”. Nenhum deploy de produção foi executado nesta etapa.
+| Verificação | Resultado |
+| --- | --- |
+| [CI e deploy completo do backend](https://github.com/WayMakers-Hackaton/smartway-backend/actions/runs/48604062803) | Maven, build/scan HIGH/CRITICAL e deploy aprovados |
+| [CI independente do PR](https://github.com/WayMakers-Hackaton/smartway-backend/actions/runs/48604042294) | Maven e build/scan aprovados; deploy não é acionado por PR |
+| [CI da implementação da infra](https://github.com/WayMakers-Hackaton/smartway-infra-config/actions/runs/48603910174) | Seis jobs aprovados: scripts e cinco roots Terraform |
+| Guard do rollout | Nove testes aprovados, incluindo recuperação de apply parcial e rejeição de alterações indevidas |
+| Develop | `smartway-develop-api:6`, uma tarefa, rollout COMPLETED |
+| HTTPS develop | Readiness/liveness UP, duas rotas e JSON UTF-8 com “Praça Central” |
+| Inputs locais develop | Digest sincronizado; plano Terraform final sem alterações |
+| Produção, conferida por leitura | `smartway-production-api:2`, uma tarefa, rollout COMPLETED e checks HTTPS aprovados |
 
-## Pendência observada às 17:17 UTC
+Digest implantado em develop:
 
-O [job Deploy develop](https://github.com/WayMakers-Hackaton/smartway-backend/actions/runs/48600413951/job/149346250111)
-está em `waiting`, sem executor. O Environment permite `develop` e a branch exata da feature,
-não tem reviewers nem temporizador configurados. A API retorna `current_user_can_approve=false`.
-A mesma regra de branch foi revalidada sem alteração das permissões.
+```text
+sha256:ec8730a77c45320fbb1190f79790a30a724a2bc43c343386c9e4ab4643e4205c
+```
 
-O cancelamento normal foi aceito, mas não encerrou o estado de espera. O cancelamento forçado
-respondeu HTTP 409, indicando que a execução não estava em andamento; a reexecução do job
-respondeu HTTP 403, indicando que a execução ainda estava em andamento. Não houve apply nessa
-execução. É necessário resolver esse estado do GitHub e reexecutar o job para validar o deploy
-completo antes de considerar o CD aprovado.
+Os dados estruturados estão em [pipelines-verification-2026-12-10.json](pipelines-verification-2026-12-10.json).
 
-A criação do PR rascunho também retornou HTTP 500 no GitHub por REST e erro interno no GraphQL.
-Nenhum PR foi criado nas verificações realizadas. A branch e todos os commits estão publicados.
+## Controles e recuperação
 
-O navegador disponível para o agente não está autenticado no repositório privado. Foi solicitada
-a mensagem exibida na página autenticada do usuário para esclarecer a retenção do Environment.
+A imagem escaneada é preservada como artefato privado e publicada por OIDC, sem chave AWS permanente. O guard valida o plano antes do apply. As gravações ficam limitadas à imagem, ao state de develop e à revisão do serviço. A role não pode editar IAM, modificar banco/rede, ler valores de segredos ou implantar em produção.
 
-## Após liberar o job
+As leituras exigidas pelo refresh e pelo acompanhamento do ECS foram corrigidas. O provider exige `DescribeTaskDefinition` com `Resource: *`; a consulta fica limitada à região. As consultas de deployments/revisions ficam limitadas ao serviço de develop. As revisões anteriores da API são preservadas com `skip_destroy=true`, sem conceder `DeregisterTaskDefinition`. A recuperação de registros `deposed` com retenção foi exercitada no apply final; não desativou as revisões no ECS.
 
-1. Confirmar o término do cancelamento solicitado e reexecutar o job, ou iniciar uma nova execução manual com `deploy_develop=true` quando a fila permitir.
-2. Acompanhar o apply, o rollout ECS e os checks HTTPS até sucesso.
-3. Conferir a imagem por digest e sincronizar `image_digest` no tfvars local de develop. O digest local atual não foi trocado por uma imagem ainda não implantada.
-4. Registrar o resultado efetivo aqui e criar o PR da feature para `develop` quando o GitHub voltar a aceitar sua criação.
+A espera do Environment e os erros internos do GitHub observados durante a configuração foram superados. O PR foi criado e a execução final concluiu às 17:35 UTC com sucesso. Os cancelamentos intermediários eram das tentativas substituídas e de CI duplicado; não houve cancelamento de um apply em execução.
+
+## Próxima integração
+
+Integrar o PR #10 em `develop` habilita o deploy automático após os testes. Produção continua manual pelo roteiro operacional. As Actions manuais de produção ainda exigem uma role e variáveis próprias antes do uso; essa configuração não foi habilitada nesta etapa.
 
 O fluxo e os limites de acesso estão descritos em [pipelines.md](pipelines.md).
