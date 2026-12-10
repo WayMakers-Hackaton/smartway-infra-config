@@ -1,0 +1,65 @@
+name: Authorized deployment plan
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [develop, production]
+        required: true
+      image_digest:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      actions: write
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+      IMAGE_DIGEST: ${{ inputs.image_digest }}
+      TF_INPUT: 'false'
+      TF_IN_AUTOMATION: 'true'
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TFVARS_JSON: ${{ vars.TFVARS_JSON }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: '1.17.1'
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@b47578312673ae6fa5b5096b330d9fbac3d116df
+        with:
+          role-to-assume: ${{ vars.AWS_INFRA_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Create private reviewable plan
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          umask 077
+          printf '%s' "$TFVARS_JSON" > "$RUNNER_TEMP/input.tfvars.json"
+          terraform -chdir="environments/$DEPLOY_ENV" init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET" -backend-config="key=$DEPLOY_ENV/terraform.tfstate" -backend-config="region=$AWS_REGION" -backend-config=use_lockfile=true -backend-config=encrypt=true
+          terraform -chdir="environments/$DEPLOY_ENV" plan -no-color -var-file="$RUNNER_TEMP/input.tfvars.json" -var="image_digest=$IMAGE_DIGEST" -out="$RUNNER_TEMP/review.tfplan" > "$RUNNER_TEMP/review.txt"
+          sha=$(sha256sum "$RUNNER_TEMP/review.tfplan" | cut -d' ' -f1)
+          key="plans/$DEPLOY_ENV/$GITHUB_RUN_ID/$GITHUB_SHA.tfplan"
+          aws s3 cp "$RUNNER_TEMP/review.tfplan" "s3://$STATE_BUCKET/$key" --sse AES256 --only-show-errors
+          aws s3 cp "$RUNNER_TEMP/review.txt" "s3://$STATE_BUCKET/$key.txt" --sse AES256 --only-show-errors
+          echo "PLAN_KEY=$key" >> "$GITHUB_ENV"
+          echo "PLAN_SHA=$sha" >> "$GITHUB_ENV"
+          echo "Review private S3 object: $key.txt; commit: $GITHUB_SHA; SHA256: $sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Queue develop apply behind environment approval
+        if: inputs.environment == 'develop' && vars.AUTO_DEPLOY_DEVELOP == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run apply.yml --ref main -f environment=develop -f plan_key="$PLAN_KEY" -f plan_sha256="$PLAN_SHA"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/input.tfvars.json" "$RUNNER_TEMP/review.tfplan" "$RUNNER_TEMP/review.txt"

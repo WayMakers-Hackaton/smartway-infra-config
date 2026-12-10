@@ -1,0 +1,39 @@
+{
+  "consulted_utc": "2026-12-09T16:00:03.860602+00:00",
+  "source": "AWS Price List Query API / GetProducts",
+  "service_region": "us-east-1",
+  "prices": [
+    {
+      "component": "vpc_endpoints",
+      "sku": "EN2N5TATXE673A3B",
+      "region": "us-east-1",
+      "USD": "0.0100000000",
+      "unit": "Hrs",
+      "publicationDate": "2026-12-04T19:25:21Z"
+    },
+    {
+      "component": "postgres_compute",
+      "sku": "9HPEGXQTDDGH53C9",
+      "region": "us-east-1",
+      "USD": "0.0160000000",
+      "unit": "Hrs",
+      "publicationDate": "2026-12-08T22:10:40Z"
+    },
+    {
+      "component": "postgres_storage",
+      "sku": "KYVYY29G957PKY3B",
+      "region": "us-east-1",
+      "USD": "0.1150000000",
+      "unit": "GB-Mo",
+      "publicationDate": "2026-12-08T22:10:40Z"
+    }
+  ],
+  "assumptions": {
+    "endpoint_az_associations": 8,
+    "db_instances": 1,
+    "db_instance_class": "db.t4g.micro",
+    "storage_gb": 20,
+    "normalization_hours_per_month": 730,
+    "application_enabled": false
+  }
+}

@@ -1,0 +1,39 @@
+region      = "us-east-1"
+azs         = ["REPLACE_WITH_AZ_A", "REPLACE_WITH_AZ_B"]
+environment = "develop"
+# Supply a positive monthly amount when enable_budget=true.
+enable_budget             = true
+budget_usd                = 0
+alert_email               = null
+enable_application        = false
+image_digest              = null
+certificate_arn           = null
+domain_name               = null
+hosted_zone_id            = null
+desired_count             = 1
+max_count                 = 3
+multi_az                  = false
+backup_retention          = 7
+deletion_protection       = true
+skip_final_snapshot       = false
+final_snapshot_identifier = "REPLACE_WITH_UNIQUE_FINAL_SNAPSHOT_NAME"
+# Set enable_ci only after reviewing docs/ci-iam.md.
+enable_ci = false
+
+# Enable only after successful private migration task.
+start_service = false
+
+# Pending backend integration; do not invent a migration executable.
+migration_command     = []
+migration_entrypoint  = []
+migration_environment = {}
+
+# Account convention read from loja-config; verify its actual policies before apply.
+expected_account_id = "REPLACE_WITH_12_DIGIT_ACCOUNT_ID"
+owner               = "Alunos"
+tag_environment     = "dev" # Reference value; logical environment is still develop.
+additional_tags     = {}
+
+# Temporary test only: enable_budget=false and budget_usd=null are supported.
+
+enable_notifications = true
