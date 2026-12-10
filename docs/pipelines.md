@@ -59,6 +59,12 @@ O plano binário e seu texto são preservados no S3 privado antes do apply. O gu
 a troca da imagem da API e a revisão do serviço, preservando parâmetros do container e IAM.
 O mesmo plano revisado é aplicado; readiness, versão e rotas são conferidos por HTTPS.
 
+A task definition da API usa `skip_destroy=true` e `create_before_destroy`: o rollout registra
+a nova revisão e preserva as anteriores para rollback. A CI não recebe `DeregisterTaskDefinition`,
+que exige `Resource: *`. `DescribeTaskDefinition` também exige `Resource: *` e fica limitado
+à região, conforme a [referência IAM do ECS](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ecs.html).
+Os planos rejeitados também ficam no S3 privado para diagnóstico, sem aplicação.
+
 ## Produção e operação
 
 Produção permanece manual nesta etapa, usando promoção por digest e o roteiro operacional.

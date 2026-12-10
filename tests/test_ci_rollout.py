@@ -14,6 +14,7 @@ def fixture():
                  'environment': [{'name': 'SPRING_PROFILES_ACTIVE', 'value': 'cloud'}],
                  'readonlyRootFilesystem': True}
     before = {'execution_role_arn': 'api-execution', 'task_role_arn': 'application',
+              'skip_destroy': True,
               'container_definitions': json.dumps([container])}
     container['image'] = 'repository@' + digest
     after = {**before, 'container_definitions': json.dumps([container])}
@@ -55,6 +56,11 @@ class RolloutReview(unittest.TestCase):
         container = json.loads(after['container_definitions'])[0]
         container['command'] = ['unexpected-command']
         after['container_definitions'] = json.dumps([container])
+        with self.assertRaises(SystemExit): self.check_document(document)
+
+    def test_rejects_disabling_revision_retention(self):
+        document = fixture()
+        document['resource_changes'][0]['change']['after']['skip_destroy'] = False
         with self.assertRaises(SystemExit): self.check_document(document)
 
 

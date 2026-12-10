@@ -28,6 +28,8 @@ def main():
         if not before or not after:
             raise SystemExit('CI cannot create or remove existing resources: ' + resource['address'] + ' ' + repr(change['actions']))
         if resource['type'] == 'aws_ecs_task_definition':
+            if after.get('skip_destroy') is not True:
+                raise SystemExit('Previous API revisions must be retained for rollback')
             for key in ['execution_role_arn', 'task_role_arn', 'cpu', 'memory', 'network_mode', 'runtime_platform', 'volume']:
                 if before.get(key) != after.get(key):
                     raise SystemExit('Task configuration changed: ' + key)

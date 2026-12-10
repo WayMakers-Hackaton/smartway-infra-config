@@ -67,7 +67,7 @@ resource "aws_iam_role_policy" "develop" {
     { Sid = "ReadDNS", Effect = "Allow", Action = ["route53:GetHostedZone", "route53:ListResourceRecordSets"], Resource = "arn:aws:route53:::hostedzone/Z05344512HXCGR0U0YRAP" },
     { Sid = "ECRLogin", Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*", Condition = { StringEquals = { "aws:RequestedRegion" = "us-east-1" } } },
     { Sid = "PublishAndRefreshDevelopRepository", Effect = "Allow", Action = ["ecr:DescribeRepositories", "ecr:GetLifecyclePolicy", "ecr:ListTagsForResource", "ecr:DescribeImages", "ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage"], Resource = local.repository },
-    { Sid = "RegisterOnlyDevelopAPI", Effect = "Allow", Action = ["ecs:RegisterTaskDefinition", "ecs:DeregisterTaskDefinition", "ecs:TagResource"], Resource = local.task },
+    { Sid = "RegisterOnlyDevelopAPI", Effect = "Allow", Action = ["ecs:RegisterTaskDefinition", "ecs:TagResource"], Resource = local.task },
     { Sid = "UpdateOnlyDevelopService", Effect = "Allow", Action = ["ecs:UpdateService"], Resource = local.service },
     { Sid = "PassOnlyAPIRoles", Effect = "Allow", Action = ["iam:PassRole"], Resource = ["arn:aws:iam::${local.account}:role/smartway-develop-api-execution", "arn:aws:iam::${local.account}:role/smartway-develop-application"], Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } }
   ] })

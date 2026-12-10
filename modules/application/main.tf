@@ -116,6 +116,8 @@ resource "aws_ecs_cluster" "this" {
 }
 resource "aws_ecs_task_definition" "api" {
 
+  # Retain previous revisions for rollback without account-wide deregistration rights.
+  skip_destroy             = true
   family                   = "${var.name}-api"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
@@ -144,6 +146,9 @@ resource "aws_ecs_task_definition" "api" {
     name                = "tmp"
     configure_at_launch = false
 
+  }
+  lifecycle {
+    create_before_destroy = true
   }
 }
 resource "aws_ecs_task_definition" "migration" {
