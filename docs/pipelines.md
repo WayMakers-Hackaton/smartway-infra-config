@@ -73,9 +73,14 @@ disponível no ECS; a remoção da revisão atual ou a desativação de revisõe
 
 ## Produção e operação
 
-Produção permanece manual nesta etapa, usando promoção por digest e o roteiro operacional.
-Os workflows manuais `plan.yml`/`apply.yml` continuam preparados para uma futura role de produção
-e revisão do Environment; a role criada nesta etapa não concede deploy em produção.
+O deploy automático de produção é configurado no backend para pushes em `main`, inclusive
+merges, após testes e scan. Ele usa uma role OIDC própria e o Environment `production`
+restrito a `main`, sem aprovação manual por execução. O fluxo completo, limites de acesso
+e integração estão em [deploy automático de produção](production-ci.md).
+
+A role develop continua sem acesso de deploy a produção. Os workflows manuais
+`plan.yml`/`apply.yml` da infraestrutura são ferramentas separadas para mudanças operacionais;
+a nova role de CI permite somente rollout da imagem e não autoriza mudanças de fundação.
 
 Após um deploy pela CI, sincronizar o digest dos inputs locais antes de executar um novo apply
 local, para não selecionar acidentalmente a imagem anterior. Para atualizar a action compartilhada,

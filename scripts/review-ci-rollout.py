@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Reject CI plans that do more than update the develop API image and its service revision."""
+"""Allow only image rollouts in the explicitly selected, already-running environment."""
+import argparse
 import json
 import subprocess
-import sys
 
 
 def main():
-    directory, plan = sys.argv[1:]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory')
+    parser.add_argument('plan')
+    parser.add_argument('--environment', choices=['develop', 'production'], default='develop')
+    args = parser.parse_args()
+    directory, plan = args.directory, args.plan
     doc = json.loads(subprocess.check_output(['terraform', f'-chdir={directory}', 'show', '-json', plan], text=True))
     inputs = {name: item['value'] for name, item in doc['variables'].items()}
-    if inputs['environment'] != 'develop' or not inputs['start_service'] or not inputs['enable_application']:
-        raise SystemExit('This workflow only updates an already-running develop API')
+    if inputs['environment'] != args.environment or not inputs['start_service'] or not inputs['enable_application']:
+        raise SystemExit('This workflow only updates an already-running ' + args.environment + ' API')
     if inputs['database_initialization'] != 'startup' or inputs['desired_count'] != 1 or inputs['max_count'] != 1:
         raise SystemExit('The current rollout requires the single-task startup MVP')
     addresses = {
@@ -40,6 +45,9 @@ def main():
             for key in ['execution_role_arn', 'task_role_arn', 'cpu', 'memory', 'network_mode', 'runtime_platform', 'volume']:
                 if before.get(key) != after.get(key):
                     raise SystemExit('Task configuration changed: ' + key)
+            ignored = {'arn', 'arn_without_revision', 'revision', 'id', 'container_definitions', 'skip_destroy'}
+            if {k: v for k, v in before.items() if k not in ignored} != {k: v for k, v in after.items() if k not in ignored}:
+                raise SystemExit('Task settings changed beyond the API image')
             previous, proposed = json.loads(before['container_definitions']), json.loads(after['container_definitions'])
             if len(previous) != 1 or len(proposed) != 1 or proposed[0]['name'] != 'api':
                 raise SystemExit('Expected exactly one API container')
@@ -61,11 +69,10 @@ def main():
         else:
             if change['actions'] != ['update']:
                 raise SystemExit('The ECS service must be updated in place')
-            for key in ['cluster', 'network_configuration', 'load_balancer', 'launch_type', 'platform_version', 'availability_zone_rebalancing', 'deployment_minimum_healthy_percent', 'deployment_maximum_percent', 'enable_execute_command']:
-                if before.get(key) != after.get(key):
-                    raise SystemExit('Service configuration changed: ' + key)
+            if {k: v for k, v in before.items() if k != 'task_definition'} != {k: v for k, v in after.items() if k != 'task_definition'}:
+                raise SystemExit('Service configuration changed beyond the task definition')
         total += 1
-    print(f'Approved develop image rollout: {total} resource changes; foundation, IAM and database preserved.')
+    print(f'Approved {args.environment} image rollout: {total} resource changes; foundation, IAM and database preserved.')
 
 
 if __name__ == '__main__':
