@@ -1,5 +1,7 @@
 # Pipelines SmartWay
 
+Estado da implantação e evidências: [validação de 10/12/2026](pipelines-2026-12-10.md).
+
 ## Backend
 
 A CI valida `main`, `develop`, branches `feat/**`, PRs para develop/main e execução manual.
