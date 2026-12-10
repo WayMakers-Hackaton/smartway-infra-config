@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-10",
+  "scope": "HIGH and CRITICAL; OS packages and embedded language dependencies",
+  "exploitability_tested": false,
+  "backend_base_commit": "b1f78e7f3539a7b4e796fc6d5d410498bb05d45d",
+  "backend_has_local_changes": true,
+  "spring_boot": "4.0.10",
+  "springdoc": "3.0.3",
+  "jackson_major": 3,
+  "source_files_sha256": {
+    "smartway-backend/Dockerfile": "3cd76d3484fb89dcc609e39958d6aa984bc346adbbd01fa2d2591ffe08ad98ce",
+    "smartway-backend/pom.xml": "c5b2383cb4b38382ed6c71e75d83b24ec2f31a08e15136457b99e95b47ce976a",
+    "smartway-backend/src/main/java/br/com/smartway/Acessibilidade.java": "8dca049f982f5cb4fc25cf4736198a89193ec291621529c1ca8f6f634f6ec101",
+    "smartway-backend/src/main/java/br/com/smartway/SmartWayApplication.java": "e7bc33d2a7199732cd00b63b842ba3255b24e6d79db9c5ea326f749be16ef6e4",
+    "smartway-backend/src/main/java/br/com/smartway/SmartWayController.java": "67fe22d85a3819f116b3228c805413bcbe33b971f9482d635cb50bd3f5259e7a",
+    "smartway-backend/src/main/java/br/com/smartway/SmartWayRepository.java": "d71ab1028ceaab2bcdb6d0949267a2da47f8af9c5dc2253ca474e4420841974c",
+    "smartway-backend/src/main/resources/application.properties": "420ffbf76a08abf09eacdfe50137b284a03986a7221e802dcbd6e0e91766ed42",
+    "smartway-backend/src/main/resources/data.sql": "2eb4f576e3862fa331ea7bebdd37a6214caed71dc8fe1cf462543ddd35dbe06c",
+    "smartway-backend/src/main/resources/schema.sql": "567ea238b819a26324e9a74c946b20b9b6a60ed1ca51374cebda823d7d49556c",
+    "smartway-backend/src/test/java/br/com/smartway/AcessibilidadeTest.java": "2190d8988ef267cc2d6113ff0bd37c54832e6beb43cf3275164a8fe8542fd9e6",
+    "smartway-backend/src/test/java/br/com/smartway/SmartWayApiTest.java": "aa9965a0c0ea2f701349f6d4df9b8d39b0d601badb868c30bc2f3747d905f3f0",
+    "smartway-backend/src/test/resources/application.properties": "977498262a3718acd32763833d899ec2adf56156678cc64880481a8714171a3c",
+    "smartway-infra-config/docker/database-bootstrap/Dockerfile": "33503a2a495855f62763d86ad28817c213b1f25d09c907a26c3d542a45e8bc1c",
+    "smartway-infra-config/docker/database-bootstrap/bootstrap.sh": "e4b541605e7e179422c312477c38a70a4a8f732ffed501dfdfb8c72a11b006ee"
+  },
+  "images": {
+    "api": {
+      "digest": "sha256:ca3b33db824de36b6b81947d1c60d808fa9c7e70aad970c5bc54f3515caf45a9",
+      "config_digest": "sha256:70741fcb45ad894ec944922a63d290cdc1076fa78c2fac8020de28abf6d65467",
+      "scanned_at": "2026-12-10T12:49:30.960976637Z",
+      "os": {
+        "Family": "ubuntu",
+        "Name": "24.04"
+      },
+      "targets": [
+        {
+          "class": "os-pkgs",
+          "type": "ubuntu",
+          "HIGH": 0,
+          "CRITICAL": 0
+        },
+        {
+          "class": "lang-pkgs",
+          "type": "jar",
+          "HIGH": 0,
+          "CRITICAL": 0
+        }
+      ],
+      "scanner": {
+        "Version": "0.77.0"
+      }
+    },
+    "bootstrap": {
+      "digest": "sha256:4107f48d779eaeef19b454aa0c4e48d373f79107a5b855a96b6ac8dc66f5623e",
+      "config_digest": "sha256:a2e9004fa7abbc33b1934191250f3da81d3d61cd56857bb1c4146aa364338b1e",
+      "scanned_at": "2026-12-10T12:51:45.99672034Z",
+      "os": {
+        "Family": "alpine",
+        "Name": "3.25.0"
+      },
+      "targets": [
+        {
+          "class": "os-pkgs",
+          "type": "alpine",
+          "HIGH": 0,
+          "CRITICAL": 0
+        }
+      ],
+      "scanner": {
+        "Version": "0.77.0"
+      }
+    }
+  }
+}

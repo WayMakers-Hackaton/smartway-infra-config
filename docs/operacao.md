@@ -29,5 +29,6 @@ de outro projeto ou apagar segredo pendente para contornar uma colisão de nome.
 
 States/plans contêm dados sensíveis. Restrinja o bucket e proteja backups locais. Não usar
 force-unlock sem conferir operações ativas. Planos antigos não servem depois do teardown.
-O encerramento de 10/12 usa uma cópia isolada da configuração implantada antes da refatoração,
-para remover corretamente a rede antiga contida no state develop; a próxima subida usa o novo root.
+Em 10/12 a VPC existente foi adotada no state compartilhado, sem teardown. A rede não pertence
+mais ao state develop. Usar os roots atuais e destruir os ambientes antes da rede somente quando
+houver solicitação explícita de encerramento; os ambientes ativos devem permanecer funcionando.

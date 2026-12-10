@@ -23,6 +23,9 @@ def main():
         data = None if body is None else json.dumps(body).encode()
         req = Request(base + path, data=data, headers={'Content-Type': 'application/json'} if data else {})
         with urlopen(req, timeout=40) as response:
+            if path.startswith('/api/'):
+                assert response.headers.get_content_type() == 'application/json', 'API must return JSON'
+                assert response.headers.get_content_charset() == 'utf-8', 'API must explicitly declare UTF-8 for browser compatibility'
             return response.status, json.load(response)
 
     for endpoint in ['readiness', 'liveness']:
@@ -33,7 +36,7 @@ def main():
     query = urlencode({'origem': 'Terminal', 'destino': 'Praça Central', 'evitar': 'DEGRAU,SEM_RAMPA'})
     status, routes = request('/api/rotas?' + query)
     assert status == 200 and len(routes) == 2 and routes[0]['resumo']['totalMetros'] == 325
-    result = {'url': base, 'readiness': 'UP', 'liveness': 'UP', 'routes': len(routes), 'write_test': False}
+    result = {'url': base, 'readiness': 'UP', 'liveness': 'UP', 'routes': len(routes), 'response_charset': 'utf-8', 'accented_destination': 'Praça Central', 'write_test': False}
     if args.expected_origin:
         with urlopen(Request(base + '/api/destinos', headers={'Origin': args.expected_origin}), timeout=20) as response:
             assert response.headers.get('Access-Control-Allow-Origin') == args.expected_origin

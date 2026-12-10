@@ -1,0 +1,29 @@
+{
+  "verified_at_utc": "2026-12-10T14:04:44.769880+00:00",
+  "cause": "UTF-8 bytes were interpreted as Latin-1 by the browser viewer; the API payload was already correct",
+  "change": "Explicit UTF-8 response charset through Spring Servlet runtime configuration",
+  "images_rebuilt": false,
+  "database_rewritten": false,
+  "environments": [
+    {
+      "environment": "develop",
+      "url": "https://smartway-develop.devopsenac.com/api/destinos",
+      "content_type": "application/json;charset=UTF-8",
+      "body": "[\"Praça Central\"]",
+      "task_definition": "arn:aws:ecs:us-east-1:794196173640:task-definition/smartway-develop-api:4",
+      "image_digest": "sha256:ca3b33db824de36b6b81947d1c60d808fa9c7e70aad970c5bc54f3515caf45a9",
+      "running_tasks": 1,
+      "rollout_completed": true
+    },
+    {
+      "environment": "production",
+      "url": "https://smartway.devopsenac.com/api/destinos",
+      "content_type": "application/json;charset=UTF-8",
+      "body": "[\"Praça Central\"]",
+      "task_definition": "arn:aws:ecs:us-east-1:794196173640:task-definition/smartway-production-api:2",
+      "image_digest": "sha256:ca3b33db824de36b6b81947d1c60d808fa9c7e70aad970c5bc54f3515caf45a9",
+      "running_tasks": 1,
+      "rollout_completed": true
+    }
+  ]
+}

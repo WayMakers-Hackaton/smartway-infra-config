@@ -38,7 +38,7 @@ def main():
                           owner_password + "';\nALTER DATABASE smartway OWNER TO smartway_owner;\n")
         pg_env = write('postgres.env', f'POSTGRES_DB=smartway\nPOSTGRES_USER=postgres\nPOSTGRES_PASSWORD={owner_password}\n')
         init_env = write('bootstrap.env', f'PGHOST={db}\nPGDATABASE=smartway\nPGUSER=smartway_owner\nPGPASSWORD={owner_password}\nAPP_DB_PASSWORD={app_password}\nPGSSLMODE=disable\n')
-        api_env = write('api.env', f'SPRING_PROFILES_ACTIVE=cloud\nSPRING_DATASOURCE_URL=jdbc:postgresql://{db}:5432/smartway\nSPRING_DATASOURCE_USERNAME=smartway_app\nSPRING_DATASOURCE_PASSWORD={app_password}\nSMARTWAY_FRONTEND_ORIGIN=http://localhost:4300\n')
+        api_env = write('api.env', f'SPRING_PROFILES_ACTIVE=cloud\nSPRING_SERVLET_ENCODING_CHARSET=UTF-8\nSPRING_SERVLET_ENCODING_FORCE_RESPONSE=true\nSPRING_DATASOURCE_URL=jdbc:postgresql://{db}:5432/smartway\nSPRING_DATASOURCE_USERNAME=smartway_app\nSPRING_DATASOURCE_PASSWORD={app_password}\nSMARTWAY_FRONTEND_ORIGIN=http://localhost:4300\n')
         try:
             docker('network', 'create', network)
             docker('volume', 'create', volume)

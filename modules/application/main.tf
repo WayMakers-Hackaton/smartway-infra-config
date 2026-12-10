@@ -68,6 +68,8 @@ locals {
   assume = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }] })
   environment = [
     { name = "SPRING_PROFILES_ACTIVE", value = "cloud" },
+    { name = "SPRING_SERVLET_ENCODING_CHARSET", value = "UTF-8" },
+    { name = "SPRING_SERVLET_ENCODING_FORCE_RESPONSE", value = "true" },
     { name = "SMARTWAY_FRONTEND_ORIGIN", value = var.frontend_origin },
     { name = "SPRING_DATASOURCE_URL", value = "jdbc:postgresql://${var.db_host}:5432/smartway?sslmode=verify-full&sslrootcert=/app/rds-ca.pem"
 
@@ -220,6 +222,7 @@ resource "aws_ecs_service" "this" {
   health_check_grace_period_seconds  = 180
   deployment_minimum_healthy_percent = var.database_initialization == "startup" ? 0 : 100
   deployment_maximum_percent         = var.database_initialization == "startup" ? 100 : 200
+  availability_zone_rebalancing      = var.database_initialization == "startup" ? "DISABLED" : "ENABLED"
   wait_for_steady_state              = true
   deployment_circuit_breaker {
     enable   = true
@@ -250,7 +253,7 @@ resource "aws_ecs_service" "this" {
 resource "aws_appautoscaling_target" "this" {
 
   min_capacity       = var.start_service ? var.desired_count : 0
-  max_capacity       = var.max_count
+  max_capacity       = var.start_service ? var.max_count : 0
   resource_id        = "service/${aws_ecs_cluster.this.name}/${aws_ecs_service.this.name}"
   scalable_dimension = "ecs:service:DesiredCount"
   service_namespace  = "ecs"
@@ -275,6 +278,9 @@ resource "aws_appautoscaling_policy" "cpu" {
 
   }
 }
+output "autoscaling_min" { value = aws_appautoscaling_target.this.min_capacity }
+output "autoscaling_max" { value = aws_appautoscaling_target.this.max_capacity }
+output "availability_zone_rebalancing" { value = aws_ecs_service.this.availability_zone_rebalancing }
 output "cluster" {
   value = aws_ecs_cluster.this.name
 }

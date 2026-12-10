@@ -7,7 +7,7 @@ provider "aws" {
 }
 module "network" {
   source            = "../../modules/network"
-  name              = "smartway-shared"
+  name              = var.network_name
   region            = var.region
   cidr              = var.cidr
   azs               = var.azs

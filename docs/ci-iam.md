@@ -1,5 +1,9 @@
 # IAM e CI/CD da infraestrutura
 
+A implantação atual de CI/deploy develop usa a action privada e o root separado descritos em
+[pipelines.md](pipelines.md). As seções abaixo descrevem também os workflows manuais e a evolução
+futura de plan/apply por Environment; não concedem acesso de produção à role develop.
+
 Workflows deste repo: validate.yml, plan.yml e apply.yml. Não existem workflows de build do
 backend ou frontend aqui. Plan/deploy só funcionam após entrega das imagens e bootstrap do banco (ou migração no modo futuro).
 
@@ -50,6 +54,25 @@ Fonte: https://docs.github.com/en/actions/how-tos/secure-your-work/security-hard
 
 Os jobs de plan e apply usam o Environment correspondente (develop ou production). As regras
 de revisão desse Environment se aplicam a ambos; antes de aprovar apply, confira o plano privado em S3.
+
+## WAF de produção — permissão negada em 10/12/2026
+
+O operador local recebeu `AccessDeniedException` em `wafv2:CreateWebACL`. Os demais recursos de
+produção foram criados; o usuário autorizou explicitamente a ativação temporária do MVP sem WAF
+(opção 2). Os inputs locais usam `enable_waf=false`; o padrão do código permanece `true`.
+O bootstrap privado do banco passou e as imagens promovidas preservam os digests.
+
+[waf-operator-policy.example.json](waf-operator-policy.example.json) é uma proposta para revisão
+pelo administrador, limitada à WebACL `smartway-production-api`, ao ALB já criado e a `us-east-1`.
+Ela não foi anexada a nenhuma identidade. Destina-se ao operador de Terraform, não à role da API.
+Inclui o ciclo de vida da ACL e as permissões de integração do ALB; não concede administração IAM.
+Policies, boundaries e SCPs da conta continuam sendo avaliadas pela AWS.
+
+As ações e tipos de recurso foram conferidos na
+[referência oficial de autorização do WAF V2](https://docs.aws.amazon.com/service-authorization/latest/reference/list_wafv2.html).
+Para habilitar a proteção futuramente, liberar a permissão e definir `enable_waf=true`, preservando
+`start_service=true` no ambiente já ativo. Gerar/revisar um plano novo, aplicar WAF/associação e
+conferir a associação no ALB. Não é necessário reconstruir as imagens para essa mudança.
 
 No teste temporário de develop, SNS:CreateTopic foi recusado pela policy IAM do usuário.
 enable_notifications=false omite esse canal sem alterar permissões da conta. No modo production MVP, ambos podem ficar desativados enquanto valor, email e permissão estão pendentes; no modo ha são obrigatórios. Consulte teste-aws-2026-12-09.md.

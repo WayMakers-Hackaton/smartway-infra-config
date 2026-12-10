@@ -9,11 +9,13 @@ sem carga e orçamento definidos pelo responsável.
 | Rede | Uma VPC compartilhada, sem NAT; 4 endpoints de interface em 1 AZ e gateway S3 |
 | Cada ambiente | 1 ALB, 1 tarefa Fargate 0.5 vCPU/1 GiB e 1 PostgreSQL t4g.micro Single-AZ |
 | Banco | 20 GiB gp3, expansão até 100, backups de 7 dias e snapshot final |
-| Produção | WAF regional com regras de limite de requisições/corpo |
+| Produção | WAF regional opcional; desativado temporariamente nesta conta por autorização do usuário |
 | Outros | IPv4 público do ALB, ECR, Secrets Manager, logs/Insights/alarmes, DNS e requests S3 |
 
 Compartilhar endpoints evita duplicá-los em cada ambiente; mantê-los em uma AZ reduz associações
-pagas, com dependência dessa AZ. O modo HA exige rever endpoints, tarefas, banco e custos.
+pagas, com dependência dessa AZ. Na adoção da VPC existente em 10/12 foram preservados os endpoints
+nas duas AZs: a conta atual tem oito associações de interface, em vez das quatro da configuração
+inicial da tabela. O modo HA exige rever também tarefas, banco e custos.
 Orçamento e email continuam pendentes; `enable_budget=false` e `enable_notifications=false` no
 MVP. Budget alerta, não interrompe recursos. SNS exige permissão e confirmação do destinatário.
 

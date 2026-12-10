@@ -1,4 +1,9 @@
 variable "region" { type = string }
+variable "network_name" {
+  description = "Physical network prefix. Preserve the existing prefix when adopting a live VPC."
+  type        = string
+  default     = "smartway-shared"
+}
 variable "expected_account_id" {
   type = string
   validation {

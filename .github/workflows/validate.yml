@@ -6,11 +6,19 @@ on:
 permissions:
   contents: read
 jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate scripts and rollout guard
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          python3 -m unittest discover -s tests -p 'test_*.py'
   validate:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        directory: [bootstrap, environments/shared-network, environments/develop, environments/production]
+        directory: [bootstrap, bootstrap/ci-develop, environments/shared-network, environments/develop, environments/production]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
@@ -23,6 +31,6 @@ jobs:
       - run: terraform validate
         working-directory: ${{ matrix.directory }}
       - name: Plan-only infrastructure tests with mock AWS
-        if: matrix.directory != 'bootstrap'
+        if: startsWith(matrix.directory, 'environments/')
         run: terraform test
         working-directory: ${{ matrix.directory }}

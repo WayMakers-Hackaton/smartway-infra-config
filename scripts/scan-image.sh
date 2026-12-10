@@ -14,7 +14,7 @@ docker run --rm --network host --user "$(id -u):$(id -g)" --cap-drop ALL --secur
   --mount "type=bind,source=$scan_dir/image.tar,target=/input/image.tar,readonly" \
   --mount "type=bind,source=$scan_dir/output,target=/output" \
   --mount "type=bind,source=$scan_dir/cache,target=/cache" \
-  "$scanner" image --cache-dir /cache --input /input/image.tar --scanners vuln \
+  "$scanner" image --quiet --timeout 15m --cache-dir /cache --input /input/image.tar --scanners vuln \
   --severity HIGH,CRITICAL --format json --output /output/report.json --exit-code 1 || scan_exit=$?
 if [[ -f "$scan_dir/output/report.json" ]]; then
   install -m 0600 "$scan_dir/output/report.json" "$report"
