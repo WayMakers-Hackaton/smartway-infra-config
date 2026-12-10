@@ -67,6 +67,10 @@ que exige `Resource: *`. `DescribeTaskDefinition` também exige `Resource: *` e 
 à região, conforme a [referência IAM do ECS](https://docs.aws.amazon.com/service-authorization/latest/reference/list_ecs.html).
 Os planos rejeitados também ficam no S3 privado para diagnóstico, sem aplicação.
 
+Se um apply parcial deixar uma revisão anterior como `deposed`, o guard permite concluir
+somente a remoção desse registro do state quando `skip_destroy=true`. A revisão segue
+disponível no ECS; a remoção da revisão atual ou a desativação de revisões continua bloqueada.
+
 ## Produção e operação
 
 Produção permanece manual nesta etapa, usando promoção por digest e o roteiro operacional.

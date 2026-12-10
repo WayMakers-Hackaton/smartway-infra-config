@@ -25,6 +25,13 @@ def main():
         if resource['address'] not in addresses:
             raise SystemExit('Staged operator deployment required: ' + resource['address'])
         before, after = change.get('before'), change.get('after')
+        # A failed create-before-destroy apply can leave a previous revision deposed.
+        # With skip_destroy the provider only forgets this entry; ECS retains the revision.
+        if (resource['type'] == 'aws_ecs_task_definition' and resource.get('deposed')
+                and change['actions'] == ['delete'] and after is None
+                and before and before.get('skip_destroy') is True):
+            total += 1
+            continue
         if not before or not after:
             raise SystemExit('CI cannot create or remove existing resources: ' + resource['address'] + ' ' + repr(change['actions']))
         if resource['type'] == 'aws_ecs_task_definition':

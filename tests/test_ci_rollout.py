@@ -63,6 +63,29 @@ class RolloutReview(unittest.TestCase):
         document['resource_changes'][0]['change']['after']['skip_destroy'] = False
         with self.assertRaises(SystemExit): self.check_document(document)
 
+    def test_recovers_retained_deposed_revision(self):
+        document = fixture()
+        resource = document['resource_changes'][0]
+        resource['deposed'] = 'previous-revision'
+        resource['change']['actions'] = ['delete']
+        resource['change']['after'] = None
+        self.check_document(document)
+
+    def test_rejects_deleting_current_revision(self):
+        document = fixture()
+        resource = document['resource_changes'][0]
+        resource['change']['actions'] = ['delete']
+        resource['change']['after'] = None
+        with self.assertRaises(SystemExit): self.check_document(document)
+
+    def test_rejects_deregistering_deposed_revision(self):
+        document = fixture()
+        resource = document['resource_changes'][0]
+        resource['deposed'] = 'previous-revision'
+        resource['change'].update(actions=['delete'], after=None)
+        resource['change']['before']['skip_destroy'] = False
+        with self.assertRaises(SystemExit): self.check_document(document)
+
 
 if __name__ == '__main__':
     unittest.main()
