@@ -17,10 +17,6 @@ variable "environment" {
     error_message = "Use develop or production."
   }
 }
-variable "cidr" {
-  type    = string
-  default = "10.42.0.0/16"
-}
 variable "enable_budget" {
   description = "Enable monthly cost alerts; optional for a temporary develop test."
   type        = bool
@@ -219,4 +215,19 @@ variable "database_bootstrap_image_digest" {
     condition     = var.database_bootstrap_image_digest == null ? true : can(regex("^sha256:[0-9a-f]{64}$", var.database_bootstrap_image_digest))
     error_message = "Use an immutable sha256 image digest."
   }
+}
+
+variable "network_state_bucket" { type = string }
+variable "network_state_key" {
+  type    = string
+  default = "shared-network/terraform.tfstate"
+}
+variable "force_delete_images" {
+  type    = bool
+  default = false
+}
+
+variable "frontend_origin" {
+  type    = string
+  default = "http://localhost:4200"
 }

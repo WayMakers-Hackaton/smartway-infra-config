@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Initial develop login provisioning; does not run application SQL or migrations.
+# Initial environment login provisioning; does not run application SQL or migrations.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-env_name=${1:?Use develop}
-[[ "$env_name" == develop ]]
+env_name=${1:?Use develop or production}
+[[ "$env_name" == develop || "$env_name" == production ]]
 tfdir="environments/$env_name"
 cluster=$(terraform -chdir="$tfdir" output -raw cluster)
 definition=$(terraform -chdir="$tfdir" output -raw database_bootstrap_task)

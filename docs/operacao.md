@@ -1,55 +1,33 @@
 # Operação, backup e rollback
 
-## Saúde e observabilidade
+Use `verify-foundation.py`, `verify-service.py` e `smoke-api.py` conforme o roteiro de retomada.
+Readiness inclui banco; a verificação do serviço exige a task definition esperada para não tratar
+um rollback automático como sucesso da versão nova. Logs têm retenção; alarmes CloudWatch sem
+SNS não enviam notificações externas. Não registrar senhas/corpos sensíveis nos logs.
 
-Contrato preparado: readiness em /actuator/health/readiness, incluindo conectividade do banco;
-precisa ser implementado/conferido no backend real. ALB e ECS têm grace period e health checks.
-Circuit breaker pode recuperar uma versão anterior saudável; primeiro deploy não tem versão para
-recuperar. verify-service.py exige a task definition esperada para não considerar rollback como
-sucesso da versão nova. Terraform continua dono do digest; após rollback, reconciliar a configuração
-persistida antes do próximo apply.
+Para rollback, selecionar o digest aprovado anterior nos inputs persistidos, revisar/aplicar novo
+plano e conferir readiness/versão. Terraform é dono da task definition. SQL roda no startup no MVP;
+a reversão da imagem não desfaz alterações de banco. Circuit breaker também não desfaz DDL.
 
-Logs com retenção configurada (30 dias default), métricas/Container Insights, alarmes de zero
-healthy targets, 5xx ALB/API, CPU/memória e espaço RDS. SNS email exige confirmação e teste real;
-sem destinatário não há entrega externa. Ative a tag SmartWayEnvironment para alocação de custos usada
-pelo budget. Alertas de orçamento podem atrasar e não interrompem gastos. Não registrar senhas,
-corpos sensíveis, perfis ou parâmetros SQL. Nenhum alerta/email foi enviado nesta execução.
+RDS privado/criptografado, backup automático de 7 dias, snapshot final e proteção de exclusão.
+Single-AZ no MVP não oferece HA. Snapshot/PITR devem restaurar uma instância privada separada;
+conferir credenciais, SGs, dados e compatibilidade, ajustar o endpoint e testar antes da troca.
+Restauração, RPO/RTO e failover ainda não foram ensaiados. Não abrir o banco à internet para operar.
 
-## Migrações e rollback
+O owner é gerenciado pelo RDS. O segredo app é inicializado fora do Terraform e seu helper recusa
+sobrescrever versões. Rotação exige atualizar role e reiniciar tarefas de forma coordenada.
+`prepare-app-secret.py` restaura/importa segredo do ambiente após teardown sem ler/resetar sua senha.
 
-A imagem/comando da migração são fornecidos pelo backend; esta infra apenas executa a tarefa
-privada e verifica exit code. O serviço não deve usar owner nem migrar automaticamente em cloud.
-Migrações devem preservar compatibilidade durante rollout (expand/contract). DDL destrutivo não
-tem rollback automático: exige backup, janela e procedimento de recuperação aprovado.
+## Encerramento
 
-Para rollback de código: recuperar digest aprovado anterior, atualizar os inputs persistidos do
-ambiente, gerar/revisar novo plano, aplicar e conferir readiness/task definition. Não trocar só
-a task definition no ECS fora do Terraform. Uma migração aditiva pode permanecer ao voltar código.
+Primeiro parar o serviço (`start_service=false`), revisar/aplicar; depois remover proteção de
+exclusão temporariamente e gerar plano de destroy. Conferir snapshot final com nome único e
+`skip_final_snapshot=false`. ECR não vazio exige liberação explícita de `force_delete_images=true`.
+Destruir ambientes antes da rede compartilhada; preservar bootstrap/S3, zona e certificado comuns.
+Se retirar toda a stack, snapshots e S3 continuam podendo gerar cobrança. Nunca executar destroy
+de outro projeto ou apagar segredo pendente para contornar uma colisão de nome.
 
-## Banco e restauração
-
-RDS criptografado, backups automáticos configuráveis, snapshot final por padrão e proteção de
-exclusão; produção usa Multi-AZ. Multi-AZ não substitui backup. Develop Single-AZ não é HA.
-
-Antes de alteração arriscada, criar snapshot manual e aguardar available. Para restaurar, usar
-snapshot/point-in-time para uma **nova instância privada**, mantendo a original; conferir SG,
-criptografia, credenciais, schema/histórico de migrações e dados por uma tarefa privada de manutenção.
-Reconciliar senhas do snapshot com Secrets Manager atual e importar/gerenciar a instância nova no
-Terraform com plano revisado. Trocar endpoint via rollout, testar e somente então decidir sobre a
-instância antiga. Não abrir RDS à internet para operar. RPO/RTO e restauração/failover não foram testados.
-
-Backup local: `docker compose exec -T db pg_dump -U smartway -d smartway > backup.sql`.
-Proteger fora do Git; restaurar com psql -v ON_ERROR_STOP=1 em banco novo. Reset apaga todo o volume.
-
-## Segredos e estado
-
-Owner gerenciado pelo RDS; senha app gerada fora do Terraform. O script de inicialização recusa
-sobrescrever versões existentes. Rotação exige coordenar mudança da role e reinício das tarefas
-para reinjetar o secret; uma role única pode causar interrupções. Alternância de roles e rotação
-sem downtime não estão implementadas. A criação/privilégios do usuário dependem da tarefa real
-entregue pelo backend e devem ser verificados antes de ativar o serviço.
-
-States/plans são sensíveis. Restrinja S3, proteja backups locais e não faça force-unlock sem
-conferir execuções ativas. Restaurar state antigo exige reconciliar recursos reais. Planos expiram
-após 7 dias e podem ficar obsoletos antes; gere outro plano se estado/configuração mudarem.
-Fonte RDS: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_CommonTasks.BackupRestore.html
+States/plans contêm dados sensíveis. Restrinja o bucket e proteja backups locais. Não usar
+force-unlock sem conferir operações ativas. Planos antigos não servem depois do teardown.
+O encerramento de 10/12 usa uma cópia isolada da configuração implantada antes da refatoração,
+para remover corretamente a rede antiga contida no state develop; a próxima subida usa o novo root.

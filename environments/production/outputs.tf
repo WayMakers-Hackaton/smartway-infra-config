@@ -11,10 +11,10 @@ output "master_secret_arn" {
   value = module.database.master_secret
 }
 output "private_subnets" {
-  value = module.network.app_subnets
+  value = local.network.app_subnets
 }
 output "app_security_group" {
-  value = module.network.app_sg
+  value = module.security.app_sg
 }
 output "cluster" {
   value = try(module.application[0].cluster, null)
@@ -38,3 +38,7 @@ output "task_definition" {
 output "api_url" {
   value = var.domain_name == null ? null : "https://${var.domain_name}"
 }
+
+output "database_bootstrap_task" { value = try(module.application[0].database_bootstrap_task, null) }
+
+output "vpc_id" { value = local.network.vpc_id }

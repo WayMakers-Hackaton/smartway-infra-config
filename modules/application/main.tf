@@ -68,6 +68,7 @@ locals {
   assume = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }] })
   environment = [
     { name = "SPRING_PROFILES_ACTIVE", value = "cloud" },
+    { name = "SMARTWAY_FRONTEND_ORIGIN", value = var.frontend_origin },
     { name = "SPRING_DATASOURCE_URL", value = "jdbc:postgresql://${var.db_host}:5432/smartway?sslmode=verify-full&sslrootcert=/app/rds-ca.pem"
 
     }
@@ -217,8 +218,8 @@ resource "aws_ecs_service" "this" {
   launch_type                        = "FARGATE"
   platform_version                   = "1.4.0"
   health_check_grace_period_seconds  = 180
-  deployment_minimum_healthy_percent = 100
-  deployment_maximum_percent         = 200
+  deployment_minimum_healthy_percent = var.database_initialization == "startup" ? 0 : 100
+  deployment_maximum_percent         = var.database_initialization == "startup" ? 100 : 200
   wait_for_steady_state              = true
   deployment_circuit_breaker {
     enable   = true
@@ -283,6 +284,9 @@ output "service" {
 output "alb_dns" {
   value = aws_lb.this.dns_name
 }
+output "alb_arn" {
+  value = aws_lb.this.arn
+}
 output "alb_zone" {
   value = aws_lb.this.zone_id
 }
@@ -320,6 +324,10 @@ variable "database_initialization" {
     condition     = contains(["migration", "startup"], var.database_initialization)
     error_message = "Use migration or startup."
   }
+}
+variable "frontend_origin" {
+  type    = string
+  default = "http://localhost:4200"
 }
 variable "database_bootstrap_image" {
   type    = string

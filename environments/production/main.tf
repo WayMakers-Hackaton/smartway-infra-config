@@ -12,26 +12,37 @@ provider "aws" {
   }
 }
 locals {
-  name = "smartway-${var.environment}"
+  name    = "smartway-${var.environment}"
+  network = data.terraform_remote_state.network.outputs.network
 }
-module "network" {
-
-  source = "../../modules/network"
-  name   = local.name
-  region = var.region
-  cidr   = var.cidr
-  azs    = var.azs
+data "terraform_remote_state" "network" {
+  backend = "s3"
+  config = {
+    bucket       = var.network_state_bucket
+    key          = var.network_state_key
+    region       = var.region
+    use_lockfile = true
+    encrypt      = true
+  }
+}
+module "security" {
+  source            = "../../modules/security"
+  name              = local.name
+  vpc_id            = local.network.vpc_id
+  endpoints_sg      = local.network.endpoints_sg
+  s3_prefix_list_id = local.network.s3_prefix_list_id
 }
 module "registry" {
-  source = "../../modules/registry"
-  name   = "${local.name}-backend"
+  source       = "../../modules/registry"
+  name         = "${local.name}-backend"
+  force_delete = var.force_delete_images
 }
 module "database" {
 
   source                    = "../../modules/database"
   name                      = local.name
-  subnets                   = module.network.db_subnets
-  sg                        = module.network.db_sg
+  subnets                   = local.network.db_subnets
+  sg                        = module.security.db_sg
   multi_az                  = var.multi_az
   instance_class            = var.db_instance_class
   engine_version            = var.db_engine_version
@@ -67,32 +78,35 @@ resource "aws_acm_certificate_validation" "this" {
 }
 module "application" {
 
-  count                 = var.enable_application ? 1 : 0
-  source                = "../../modules/application"
-  migration_command     = var.migration_command
-  migration_entrypoint  = var.migration_entrypoint
-  migration_environment = var.migration_environment
-  start_service         = var.start_service
-  name                  = local.name
-  region                = var.region
-  vpc_id                = module.network.vpc_id
-  public_subnets        = module.network.public_subnets
-  private_subnets       = module.network.app_subnets
-  alb_sg                = module.network.alb_sg
-  app_sg                = module.network.app_sg
-  repository_arn        = module.registry.arn
-  image                 = "${module.registry.url}@${var.image_digest}"
-  certificate_arn       = var.certificate_arn != null ? var.certificate_arn : try(aws_acm_certificate_validation.this[0].certificate_arn, null)
-  db_host               = module.database.address
-  master_secret         = module.database.master_secret
-  app_secret            = module.database.app_secret
-  cpu                   = var.cpu
-  memory                = var.memory
-  desired_count         = var.desired_count
-  max_count             = var.max_count
-  log_retention         = var.log_retention
-  deletion_protection   = var.deletion_protection
-  depends_on            = [module.network]
+  count                    = var.enable_application ? 1 : 0
+  source                   = "../../modules/application"
+  frontend_origin          = var.frontend_origin
+  database_initialization  = var.database_initialization
+  database_bootstrap_image = var.database_bootstrap_image_digest == null ? null : "${module.registry.url}@${var.database_bootstrap_image_digest}"
+  migration_command        = var.migration_command
+  migration_entrypoint     = var.migration_entrypoint
+  migration_environment    = var.migration_environment
+  start_service            = var.start_service
+  name                     = local.name
+  region                   = var.region
+  vpc_id                   = local.network.vpc_id
+  public_subnets           = local.network.public_subnets
+  private_subnets          = local.network.app_subnets
+  alb_sg                   = module.security.alb_sg
+  app_sg                   = module.security.app_sg
+  repository_arn           = module.registry.arn
+  image                    = "${module.registry.url}@${var.image_digest}"
+  certificate_arn          = var.certificate_arn != null ? var.certificate_arn : try(aws_acm_certificate_validation.this[0].certificate_arn, null)
+  db_host                  = module.database.address
+  master_secret            = module.database.master_secret
+  app_secret               = module.database.app_secret
+  cpu                      = var.cpu
+  memory                   = var.memory
+  desired_count            = var.desired_count
+  max_count                = var.max_count
+  log_retention            = var.log_retention
+  deletion_protection      = var.deletion_protection
+  depends_on               = [module.security]
 }
 resource "aws_route53_record" "api" {
 
@@ -140,12 +154,27 @@ resource "terraform_data" "requirements" {
 
   lifecycle {
     precondition {
-      condition     = var.enable_notifications
+      condition     = !var.start_service || (var.backup_retention >= 7 && var.deletion_protection && !var.skip_final_snapshot)
+      error_message = "Serving production requires backups, deletion protection and a final snapshot. Stop the service before cleanup."
+    }
+
+    precondition {
+      condition     = !var.enable_application || var.database_initialization != "startup" || (var.database_bootstrap_image_digest != null && var.desired_count == 1 && var.max_count == 1)
+      error_message = "Startup SQL requires its bootstrap image and a single task to avoid concurrent seeding."
+    }
+
+    precondition {
+      condition     = local.network.region == var.region && local.network.account_id == var.expected_account_id && sort(local.network.azs) == sort(var.azs)
+      error_message = "Environment and shared network must use the same AWS account, region and AZs."
+    }
+
+    precondition {
+      condition     = var.availability_mode == "mvp" || var.enable_notifications
       error_message = "Production requires a notification channel to remain enabled."
     }
 
     precondition {
-      condition     = var.enable_budget
+      condition     = var.availability_mode == "mvp" || var.enable_budget
       error_message = "Production requires budget alerts to remain enabled."
     }
 
@@ -154,7 +183,7 @@ resource "terraform_data" "requirements" {
       error_message = "This state root only accepts environment=production."
     }
     precondition {
-      condition     = !var.enable_application || length(var.migration_command) > 0
+      condition     = !var.enable_application || var.database_initialization == "startup" || length(var.migration_command) > 0
       error_message = "Supply the actual backend migration command before enabling the application."
     }
 
@@ -175,7 +204,7 @@ resource "terraform_data" "requirements" {
     }
     precondition {
 
-      condition     = var.environment != "production" || (var.desired_count >= 2 && var.multi_az && var.deletion_protection && !var.skip_final_snapshot && var.backup_retention >= 7)
+      condition     = var.availability_mode == "mvp" || (var.desired_count >= 2 && var.multi_az && var.deletion_protection && !var.skip_final_snapshot && var.backup_retention >= 7)
       error_message = "Production requires at least 2 tasks, Multi-AZ, deletion protection, final snapshot and 7 days of backups."
 
 

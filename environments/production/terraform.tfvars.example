@@ -1,29 +1,29 @@
-region      = "sa-east-1"
+region      = "us-east-1"
 azs         = ["REPLACE_WITH_AZ_A", "REPLACE_WITH_AZ_B"]
 environment = "production"
 # Supply a positive monthly amount when enable_budget=true.
-enable_budget             = true
-budget_usd                = 0
+enable_budget             = false
+budget_usd                = null
 alert_email               = null
 enable_application        = false
 image_digest              = null
 certificate_arn           = null
 domain_name               = "smartway.devopsenac.com"
 hosted_zone_id            = null
-desired_count             = 2
-max_count                 = 6
-multi_az                  = true
-backup_retention          = 14
+desired_count             = 1
+max_count                 = 1
+multi_az                  = false
+backup_retention          = 7
 deletion_protection       = true
 skip_final_snapshot       = false
 final_snapshot_identifier = "REPLACE_WITH_UNIQUE_FINAL_SNAPSHOT_NAME"
 # Set enable_ci only after reviewing docs/ci-iam.md.
 enable_ci = false
 
-# Enable only after successful private migration task.
+# Enable only after successful private role bootstrap and image approval.
 start_service = false
 
-# Pending backend integration; do not invent a migration executable.
+# Future migration mode only; startup MVP does not run a migration command.
 migration_command     = []
 migration_entrypoint  = []
 migration_environment = {}
@@ -34,4 +34,13 @@ owner               = "Alunos"
 tag_environment     = null # Confirm whether the account requires production, prod or another value.
 additional_tags     = {}
 
-enable_notifications = true
+enable_notifications = false
+
+network_state_bucket = "REPLACE_WITH_STATE_BUCKET"
+network_state_key = "shared-network/terraform.tfstate"
+database_initialization = "startup"
+database_bootstrap_image_digest = null
+force_delete_images = false
+availability_mode = "mvp"
+
+frontend_origin = "http://localhost:4200" # Replace with the actual Flutter Web origin, if used.

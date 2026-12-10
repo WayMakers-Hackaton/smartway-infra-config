@@ -5,7 +5,7 @@ resource "aws_ecr_repository" "this" {
 
   name                 = var.name
   image_tag_mutability = "IMMUTABLE"
-  force_delete         = false
+  force_delete         = var.force_delete
   image_scanning_configuration {
     scan_on_push = true
 
@@ -27,4 +27,9 @@ output "url" {
 }
 output "arn" {
   value = aws_ecr_repository.this.arn
+}
+
+variable "force_delete" {
+  type    = bool
+  default = false
 }

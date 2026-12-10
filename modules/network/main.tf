@@ -1,15 +1,19 @@
 variable "name" {
   type = string
 }
+
 variable "region" {
   type = string
 }
+
 variable "cidr" {
   type = string
 }
+
 variable "azs" {
   type = list(string)
 }
+
 resource "aws_vpc" "this" {
 
   cidr_block           = var.cidr
@@ -19,9 +23,11 @@ resource "aws_vpc" "this" {
 
   }
 }
+
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
 }
+
 resource "aws_subnet" "public" {
 
   count                   = 2
@@ -33,6 +39,7 @@ resource "aws_subnet" "public" {
 
   }
 }
+
 resource "aws_subnet" "app" {
 
   count             = 2
@@ -43,6 +50,7 @@ resource "aws_subnet" "app" {
 
   }
 }
+
 resource "aws_subnet" "db" {
 
   count             = 2
@@ -53,6 +61,7 @@ resource "aws_subnet" "db" {
 
   }
 }
+
 resource "aws_route_table" "public" {
 
   vpc_id = aws_vpc.this.id
@@ -62,15 +71,18 @@ resource "aws_route_table" "public" {
 
   }
 }
+
 resource "aws_route_table_association" "public" {
 
   count          = 2
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
 }
+
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.this.id
 }
+
 resource "aws_route_table_association" "private" {
 
   for_each = { app0 = aws_subnet.app[0].id, app1 = aws_subnet.app[1].id, db0 = aws_subnet.db[0].id, db1 = aws_subnet.db[1].id
@@ -79,78 +91,12 @@ resource "aws_route_table_association" "private" {
   subnet_id      = each.value
   route_table_id = aws_route_table.private.id
 }
-resource "aws_security_group" "alb" {
-  name_prefix = "${var.name}-alb-"
-  vpc_id      = aws_vpc.this.id
-}
-resource "aws_security_group" "app" {
-  name_prefix = "${var.name}-app-"
-  vpc_id      = aws_vpc.this.id
-}
-resource "aws_security_group" "db" {
-  name_prefix = "${var.name}-db-"
-  vpc_id      = aws_vpc.this.id
-}
+
 resource "aws_security_group" "endpoints" {
   name_prefix = "${var.name}-vpce-"
   vpc_id      = aws_vpc.this.id
 }
-resource "aws_vpc_security_group_ingress_rule" "https" {
 
-  security_group_id = aws_security_group.alb.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-}
-resource "aws_vpc_security_group_egress_rule" "alb_app" {
-
-  security_group_id            = aws_security_group.alb.id
-  referenced_security_group_id = aws_security_group.app.id
-  ip_protocol                  = "tcp"
-  from_port                    = 8080
-  to_port                      = 8080
-}
-resource "aws_vpc_security_group_ingress_rule" "app_alb" {
-
-  security_group_id            = aws_security_group.app.id
-  referenced_security_group_id = aws_security_group.alb.id
-  ip_protocol                  = "tcp"
-  from_port                    = 8080
-  to_port                      = 8080
-}
-resource "aws_vpc_security_group_egress_rule" "app_db" {
-
-  security_group_id            = aws_security_group.app.id
-  referenced_security_group_id = aws_security_group.db.id
-  ip_protocol                  = "tcp"
-  from_port                    = 5432
-  to_port                      = 5432
-}
-resource "aws_vpc_security_group_ingress_rule" "db_app" {
-
-  security_group_id            = aws_security_group.db.id
-  referenced_security_group_id = aws_security_group.app.id
-  ip_protocol                  = "tcp"
-  from_port                    = 5432
-  to_port                      = 5432
-}
-resource "aws_vpc_security_group_egress_rule" "app_endpoints" {
-
-  security_group_id            = aws_security_group.app.id
-  referenced_security_group_id = aws_security_group.endpoints.id
-  ip_protocol                  = "tcp"
-  from_port                    = 443
-  to_port                      = 443
-}
-resource "aws_vpc_security_group_ingress_rule" "endpoints_app" {
-
-  security_group_id            = aws_security_group.endpoints.id
-  referenced_security_group_id = aws_security_group.app.id
-  ip_protocol                  = "tcp"
-  from_port                    = 443
-  to_port                      = 443
-}
 resource "aws_vpc_endpoint" "interface" {
 
   for_each            = toset(["ecr.api", "ecr.dkr", "logs", "secretsmanager"])
@@ -158,9 +104,10 @@ resource "aws_vpc_endpoint" "interface" {
   service_name        = "com.amazonaws.${var.region}.${each.value}"
   vpc_endpoint_type   = "Interface"
   private_dns_enabled = true
-  subnet_ids          = aws_subnet.app[*].id
+  subnet_ids          = slice(aws_subnet.app[*].id, 0, var.endpoint_az_count)
   security_group_ids  = [aws_security_group.endpoints.id]
 }
+
 resource "aws_vpc_endpoint" "s3" {
 
   vpc_id            = aws_vpc.this.id
@@ -168,32 +115,33 @@ resource "aws_vpc_endpoint" "s3" {
   vpc_endpoint_type = "Gateway"
   route_table_ids   = [aws_route_table.private.id]
 }
-resource "aws_vpc_security_group_egress_rule" "app_s3" {
 
-  security_group_id = aws_security_group.app.id
-  prefix_list_id    = aws_vpc_endpoint.s3.prefix_list_id
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-}
 output "vpc_id" {
   value = aws_vpc.this.id
 }
+
 output "public_subnets" {
   value = aws_subnet.public[*].id
 }
+
 output "app_subnets" {
   value = aws_subnet.app[*].id
 }
+
 output "db_subnets" {
   value = aws_subnet.db[*].id
 }
-output "alb_sg" {
-  value = aws_security_group.alb.id
+
+variable "endpoint_az_count" {
+  description = "One endpoint AZ for MVP cost control; two for HA."
+  type        = number
+  default     = 1
+  validation {
+    condition     = contains([1, 2], var.endpoint_az_count)
+    error_message = "Use one or two endpoint AZs."
+  }
 }
-output "app_sg" {
-  value = aws_security_group.app.id
-}
-output "db_sg" {
-  value = aws_security_group.db.id
-}
+output "endpoints_sg" { value = aws_security_group.endpoints.id }
+output "s3_prefix_list_id" { value = aws_vpc_endpoint.s3.prefix_list_id }
+
+output "endpoint_ids" { value = concat([for endpoint in aws_vpc_endpoint.interface : endpoint.id], [aws_vpc_endpoint.s3.id]) }

@@ -1,0 +1,4 @@
+region = "us-east-1"
+expected_account_id = "REPLACE_WITH_12_DIGIT_ACCOUNT_ID"
+azs = ["us-east-1a", "us-east-1b"]
+endpoint_az_count = 1

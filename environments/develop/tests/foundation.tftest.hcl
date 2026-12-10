@@ -1,3 +1,21 @@
+override_data {
+  target = data.terraform_remote_state.network
+  values = {
+    outputs = {
+      network = {
+        account_id        = "123456789012"
+        region            = "us-east-1"
+        azs               = ["us-east-1a", "us-east-1b"]
+        vpc_id            = "vpc-00000000000000001"
+        public_subnets    = ["subnet-00000000000000001", "subnet-00000000000000002"]
+        app_subnets       = ["subnet-00000000000000003", "subnet-00000000000000004"]
+        db_subnets        = ["subnet-00000000000000005", "subnet-00000000000000006"]
+        endpoints_sg      = "sg-00000000000000001"
+        s3_prefix_list_id = "pl-00000001"
+      }
+    }
+  }
+}
 # Local plan-only fixtures, not a selected deployment region/account.
 mock_provider "aws" {
   mock_resource "aws_db_instance" {
@@ -11,6 +29,7 @@ mock_provider "aws" {
   }
 }
 variables {
+  network_state_bucket            = "test-state-bucket"
   enable_application              = false
   start_service                   = false
   enable_ci                       = false

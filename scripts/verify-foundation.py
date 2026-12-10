@@ -61,11 +61,14 @@ def main():
     require({x['GroupId'] for x in rule.get('UserIdGroupPairs', [])} == {app_sg},
             'Database must accept ingress only from the backend group')
     endpoints = [item['values'] for item in items if item['type'] == 'aws_vpc_endpoint']
-    live = aws('ec2', 'describe-vpc-endpoints', '--vpc-endpoint-ids', *[x['id'] for x in endpoints])['VpcEndpoints']
+    network = next((item['values']['outputs']['network'] for item in items if item['type'] == 'terraform_remote_state' and item['name'] == 'network'), None)
+    endpoint_ids = [x['id'] for x in endpoints] if endpoints else network['endpoint_ids']
+    endpoint_az_count = 2 if endpoints else network['endpoint_az_count']
+    live = aws('ec2', 'describe-vpc-endpoints', '--vpc-endpoint-ids', *endpoint_ids)['VpcEndpoints']
     require(len(live) == 5 and all(x['State'] == 'available' for x in live), 'All five endpoints must be available')
     interfaces = [x for x in live if x['VpcEndpointType'] == 'Interface']
-    require(len(interfaces) == 4 and all(len(x['SubnetIds']) == 2 and x.get('PrivateDnsEnabled') for x in interfaces),
-            'Interface endpoints must have private DNS and two subnets')
+    require(len(interfaces) == 4 and all(len(x['SubnetIds']) == endpoint_az_count and x.get('PrivateDnsEnabled') for x in interfaces),
+            'Interface endpoints must have private DNS and the configured AZ count')
     repository = one('aws_ecr_repository', 'this')
     ecr = aws('ecr', 'describe-repositories', '--repository-names', repository['name'])['repositories'][0]
     require(ecr['imageTagMutability'] == 'IMMUTABLE', 'ECR tags must be immutable')

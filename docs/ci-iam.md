@@ -1,7 +1,7 @@
 # IAM e CI/CD da infraestrutura
 
 Workflows deste repo: validate.yml, plan.yml e apply.yml. Não existem workflows de build do
-backend ou frontend aqui. Plan/deploy só funcionam após entrega da imagem e integração das migrações.
+backend ou frontend aqui. Plan/deploy só funcionam após entrega das imagens e bootstrap do banco (ou migração no modo futuro).
 
 Validate roda fmt, init sem backend, validate e o teste plan-only com AWS simulado; PRs externos
 não recebem OIDC nem segredos. Não há pull_request_target. Plan/apply usam workflow_dispatch
@@ -33,7 +33,7 @@ para ecr:GetAuthorizationToken. promotion_source_arn permite leitura apenas no E
 
 A policy infra depende da conta/SCPs/permissions boundary e é externa: conceder operações dos
 recursos deste root, limitadas por região, prefixos smartway-ENV e tags onde suportado; reads de
-inventário estritamente necessários; S3 Get/Put do state e planos daquele ambiente, Delete somente
+inventário estritamente necessários; S3 Get/Put do state e planos daquele ambiente e GetObject no state shared-network/terraform.tfstate (a rede tem dados compartilhados), Delete somente
 para lockfiles; ECS RegisterTaskDefinition na família de migração, RunTask no cluster e Describe;
 PassRole somente para roles de tarefa com iam:PassedToService=ecs-tasks.amazonaws.com. Não conceder
 iam:*, ec2:* nem leitura direta de todos os segredos. Ações sem suporte a ARN precisam ser isoladas
@@ -52,5 +52,4 @@ Os jobs de plan e apply usam o Environment correspondente (develop ou production
 de revisão desse Environment se aplicam a ambos; antes de aprovar apply, confira o plano privado em S3.
 
 No teste temporário de develop, SNS:CreateTopic foi recusado pela policy IAM do usuário.
-enable_notifications=false omite esse canal sem alterar permissões da conta. Em production,
-o canal e o orçamento precisam permanecer habilitados. Consulte teste-aws-2026-12-09.md.
+enable_notifications=false omite esse canal sem alterar permissões da conta. No modo production MVP, ambos podem ficar desativados enquanto valor, email e permissão estão pendentes; no modo ha são obrigatórios. Consulte teste-aws-2026-12-09.md.

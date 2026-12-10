@@ -23,9 +23,11 @@ def main():
     migration = next((r['values'] for r in planned if r['type']=='aws_ecs_task_definition' and r['name']=='migration'), None)
     if migration is None:
         variables = doc.get('variables', {})
-        if (variables.get('database_initialization', {}).get('value') == 'startup'
-                and variables.get('environment', {}).get('value') == 'develop'):
-            print('Develop uses application startup SQL. Database role bootstrap must already be completed.')
+        environment = variables.get('environment', {}).get('value')
+        startup_mvp = environment == 'develop' or (
+            environment == 'production' and variables.get('availability_mode', {}).get('value') == 'mvp')
+        if variables.get('database_initialization', {}).get('value') == 'startup' and startup_mvp:
+            print('MVP uses application startup SQL. Database role bootstrap must already be completed.')
             return
         raise SystemExit('No migration task in reviewed plan; use the documented initial bootstrap procedure.')
     definitions = json.loads(migration['container_definitions'])

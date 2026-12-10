@@ -1,94 +1,53 @@
-# smartway-infra-config
+# SmartWay — infraestrutura do MVP
 
-Repositório **somente de infraestrutura** do SmartWay. O backend e o frontend são projetos
-independentes, ainda em desenvolvimento, nos diretórios irmãos `../smartway-backend` e
-`../smartway-frontend`. Este repositório não implementa API, aplicativo, schema ou regras do produto.
+Terraform, Docker e operação da API. Código de negócio, schema e seed pertencem ao repositório
+`../smartway-backend`; nesta preparação ele recebe somente ajustes de Dockerfile e pipeline.
 
-```text
-smartway-infra-config/
-├── .github/workflows/       validação, plano autorizado e aplicação do plano revisado
-├── bootstrap/              bucket S3 e migração inicial do estado
-├── environments/
-│   ├── develop/            state e configuração independentes
-│   └── production/
-├── modules/                rede, ECR, RDS, ECS/ALB, operação e IAM de CI
-├── docker/                 imagem operacional para o bootstrap do usuário do banco
-├── scripts/                operação local, segredo e tarefas privadas de migração
-├── docs/                   arquitetura, deploy, operação, custos e verificações
-├── compose.yaml
-└── .env.example
-```
+O MVP usa **uma VPC compartilhada** em `us-east-1`. Develop e produção têm banco, credenciais,
+security groups, ECR, ECS e ALB próprios. Produção começa com uma tarefa e RDS Single-AZ:
+não oferece alta disponibilidade. O modo `ha` fica preparado para uma evolução posterior.
 
-## Desenvolvimento local disponível agora
+A API continua pública e sem login por decisão do projeto. `schema.sql` e `data.sql` continuam
+executados na inicialização; esse modo exige uma única tarefa e não inclui separação de seed.
 
-Docker Engine e Compose v2 são necessários. O PostgreSQL funciona sem os projetos de aplicação:
+## Retomar o deploy
+
+Siga [o roteiro de retomada](docs/retomada-producao.md), incluindo pendências, comandos e validações.
+O relatório [de segurança](docs/security-scan-2026-12-10.json) registra 33 achados HIGH/CRITICAL nas
+dependências Java da versão testada. O publicador e a CI bloqueiam imagens com esses achados.
+A equipe do backend precisa corrigir as dependências antes da publicação em produção.
+
+| Root Terraform | Responsabilidade / chave de state |
+| --- | --- |
+| `bootstrap` | Bucket protegido / `bootstrap/terraform.tfstate` |
+| `environments/shared-network` | VPC, subnets e endpoints / `shared-network/terraform.tfstate` |
+| `environments/develop` | Recursos exclusivos de develop / `develop/terraform.tfstate` |
+| `environments/production` | Recursos exclusivos de produção / `production/terraform.tfstate` |
+
+A rede deve existir antes dos ambientes. Cada ambiente lê seus outputs via remote state; não cria
+outra VPC. O bucket de state, a zona DNS e o certificado compartilhados não fazem parte do teardown
+dos ambientes. Tfvars locais e credenciais nunca são versionados; exemplos estão em cada root.
+
+## Desenvolvimento e validação
 
 ```bash
 cp .env.example .env
-# Edite DB_PASSWORD com uma credencial exclusiva do ambiente local.
-docker compose config --quiet
-docker compose up -d --wait db
-docker compose exec db psql -U smartway -d smartway
-docker compose down
-```
-
-O volume do banco persiste após `down`. **Para apagar todos os dados locais**:
-`./scripts/reset-local.sh --delete-local-data`. O script avisa e exige esse argumento explícito.
-
-## Integração com o backend
-
-O serviço `backend` está em um profile opcional e usa o Dockerfile do repositório irmão.
-A versão `57dccc0` do backend passou nos testes com PostgreSQL e readiness.
-O backend mantém `schema.sql` e `data.sql` na inicialização:
-
-```bash
+# Defina uma senha local exclusiva.
 docker compose --profile backend up --build -d --wait
-# Somente quando houver seed aprovado pela equipe do backend:
-./scripts/demo.sh /caminho/para/seed-aprovado.sql
-```
-
-`BACKEND_CONTEXT` permite outro checkout; o default é `../smartway-backend`. O frontend roda fora
-do Compose. Nenhum arquivo desses dois repositórios foi alterado na correção de escopo.
-
-## Infraestrutura AWS preparada
-
-Terraform 1.17.1, provider AWS 6.25.0, lockfiles por root; o teste de develop e o bootstrap usam us-east-1, conforme sua escolha após a restrição da conta.
-O exemplo de production permanece em sa-east-1, pendente de definição/liberação para implantação.
-Conta, AZs, domínio e orçamento precisam ser conferidos/preenchidos. Com enable_budget=true, informe budget_usd positivo; develop permite desativar o Budget no teste temporário.
-Production mantém a exigência de orçamento e canal de notificação.
-No teste temporário de develop, SNS ficou desativado pela falta de permissão SNS:CreateTopic;
-o alarme do banco está criado no CloudWatch, sem envio externo.
-O fluxo padrão exige imagem por digest, domínio HTTPS e migração controlada.
-Por decisão do usuário, develop aceita temporariamente `database_initialization="startup"`: uma
-única tarefa da API executa os SQLs atuais, depois de uma tarefa privada criar a role
-`smartway_app` com CONNECT e USAGE/CREATE no schema public. A API não recebe a credencial owner.
-Os endereços definidos são `smartway-develop.devopsenac.com` e `smartway.devopsenac.com` para produção.
-
-```bash
+# down preserva o volume do banco.
+docker compose down
 terraform fmt -check -recursive
-terraform -chdir=bootstrap init -backend=false
-terraform -chdir=bootstrap validate
-terraform -chdir=environments/develop init -backend=false
-terraform -chdir=environments/develop validate
-terraform -chdir=environments/develop test
-terraform -chdir=environments/production init -backend=false
-terraform -chdir=environments/production validate
+# Em cada root, init -backend=false -lockfile=readonly, validate e terraform test.
 ```
 
-Esses comandos não provisionam AWS; o teste usa provider simulado e apenas plan.
-Ordem de implantação futura: estado S3 → fundação sem aplicação → imagem entregue pelo backend →
-segredo/HTTPS → definições paradas → migração privada → ativação do serviço → CI autorizado.
-Bootstrap e fundação de develop foram aplicados em us-east-1; o plan final retornou No changes.
-O resultado e as instruções de encerramento manual do teste estão em
-docs/teste-aws-2026-12-09.md. O deploy atual de develop usa as imagens publicadas no ECR;
-veja a seção de inicialização temporária em [bootstrap e deploy](docs/bootstrap-deploy.md).
+`BACKEND_CONTEXT` pode selecionar outro checkout. `scripts/verify-mvp-local.py` testa bootstrap
+idempotente, API, CORS, role limitada e diretório temporário sem root em containers descartáveis.
+Os testes Terraform usam AWS simulado; não provisionam recursos nem comprovam permissões da conta.
 
-- [Teste temporário, custos e encerramento na sexta](docs/teste-aws-2026-12-09.md)
-- [Conta AWS, tags e primeiro teste real](docs/conta-aws.md)
-- [Arquitetura e responsabilidades](docs/arquitetura.md)
-- [Integração pendente com o backend](docs/integracao-backend.md)
+- [Arquitetura](docs/arquitetura.md)
 - [Bootstrap e deploy](docs/bootstrap-deploy.md)
-- [IAM e CI/CD](docs/ci-iam.md)
+- [Contrato com o backend](docs/integracao-backend.md)
 - [Operação, backup e rollback](docs/operacao.md)
-- [Custos por região](docs/custos.md)
-- [Verificações do escopo corrigido](docs/verificacao.md)
+- [CI e IAM](docs/ci-iam.md)
+- [Custos e capacidade](docs/custos.md)
+- [Teste AWS anterior, histórico](docs/teste-aws-2026-12-09.md)

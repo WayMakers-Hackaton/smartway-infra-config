@@ -17,14 +17,10 @@ variable "environment" {
     error_message = "Use develop or production."
   }
 }
-variable "cidr" {
-  type    = string
-  default = "10.42.0.0/16"
-}
 variable "enable_budget" {
-  description = "Enable monthly cost alerts; optional for a temporary develop test."
+  description = "Enable monthly cost alerts once budget and recipient are supplied."
   type        = bool
-  default     = true
+  default     = false
 }
 variable "budget_usd" {
   type    = number
@@ -76,7 +72,7 @@ variable "desired_count" {
 }
 variable "max_count" {
   type    = number
-  default = 3
+  default = 1
 }
 variable "log_retention" {
   type    = number
@@ -197,7 +193,48 @@ variable "additional_tags" {
 }
 
 variable "enable_notifications" {
-  description = "Create SNS notification channel; may be disabled for a temporary develop test."
+  description = "Enable after SNS permissions and a recipient are configured."
   type        = bool
-  default     = true
+  default     = false
+}
+
+variable "availability_mode" {
+  description = "MVP uses a single task and Single-AZ RDS; ha enforces redundancy and alerts."
+  type        = string
+  default     = "mvp"
+  validation {
+    condition     = contains(["mvp", "ha"], var.availability_mode)
+    error_message = "Use mvp or ha."
+  }
+}
+variable "database_initialization" {
+  type    = string
+  default = "startup"
+  validation {
+    condition     = contains(["migration", "startup"], var.database_initialization)
+    error_message = "Use migration or startup."
+  }
+}
+variable "database_bootstrap_image_digest" {
+  type    = string
+  default = null
+  validation {
+    condition     = var.database_bootstrap_image_digest == null ? true : can(regex("^sha256:[0-9a-f]{64}$", var.database_bootstrap_image_digest))
+    error_message = "Use an immutable image digest."
+  }
+}
+
+variable "network_state_bucket" { type = string }
+variable "network_state_key" {
+  type    = string
+  default = "shared-network/terraform.tfstate"
+}
+variable "force_delete_images" {
+  type    = bool
+  default = false
+}
+
+variable "frontend_origin" {
+  type    = string
+  default = "http://localhost:4200"
 }

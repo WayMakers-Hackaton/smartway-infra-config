@@ -2,8 +2,8 @@ region      = "us-east-1"
 azs         = ["REPLACE_WITH_AZ_A", "REPLACE_WITH_AZ_B"]
 environment = "develop"
 # Supply a positive monthly amount when enable_budget=true.
-enable_budget             = true
-budget_usd                = 0
+enable_budget             = false
+budget_usd                = null
 alert_email               = null
 enable_application        = false
 image_digest              = null
@@ -11,7 +11,7 @@ certificate_arn           = null
 domain_name               = null
 hosted_zone_id            = null
 desired_count             = 1
-max_count                 = 3
+max_count                 = 1
 multi_az                  = false
 backup_retention          = 7
 deletion_protection       = true
@@ -36,4 +36,12 @@ additional_tags     = {}
 
 # Temporary test only: enable_budget=false and budget_usd=null are supported.
 
-enable_notifications = true
+enable_notifications = false
+
+network_state_bucket = "REPLACE_WITH_STATE_BUCKET"
+network_state_key = "shared-network/terraform.tfstate"
+database_initialization = "startup"
+database_bootstrap_image_digest = null
+force_delete_images = false
+
+frontend_origin = "http://localhost:4200" # Replace with the actual Flutter Web origin, if used.
