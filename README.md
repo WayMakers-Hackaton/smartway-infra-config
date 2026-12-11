@@ -1,63 +1,117 @@
-# SmartWay — infraestrutura do MVP
+# SmartWay · infraestrutura AWS
 
-Terraform, Docker e operação da API. Código de negócio, schema e seed pertencem ao repositório
-`../smartway-backend`. Na implantação de 10/12, o runtime Java foi atualizado para corrigir os
-achados de segurança; schema, seed e regras de negócio foram preservados.
+Infraestrutura da API SmartWay com Terraform, deploy automático pelo GitHub Actions
+e ambientes de desenvolvimento e produção isolados na mesma VPC.
 
-O MVP usa **uma VPC compartilhada** em `us-east-1`. Develop e produção têm banco, credenciais,
-security groups, ECR, ECS e ALB próprios. Produção começa com uma tarefa e RDS Single-AZ:
-não oferece alta disponibilidade. O modo `ha` fica preparado para uma evolução posterior.
+[![Fluxograma SmartWay: APKs por ambiente e deploy automático na AWS](docs/images/arquitetura-smartway.png)](docs/images/arquitetura-smartway.svg)
 
-A API continua pública e sem login por decisão do projeto. `schema.sql` e `data.sql` continuam
-executados na inicialização; esse modo exige uma única tarefa e não inclui separação de seed.
+[Ampliar o fluxograma em SVG](docs/images/arquitetura-smartway.svg) ·
+[Entender a arquitetura](docs/arquitetura.md)
 
-Nesta conta, produção usa `enable_waf=false` temporariamente, com autorização explícita em 10/12
-após a AWS negar `wafv2:CreateWebACL`. HTTPS, banco privado e proteções de exclusão permanecem.
-O padrão do código continua habilitando WAF para futuras implantações.
+## Ambientes e entrega
 
-## Retomar o deploy
+| Branch | API | Deploy do backend | APK do frontend |
+| --- | --- | --- | --- |
+| `develop` | `https://smartway-develop.devopsenac.com/api` | Automático após testes e scan | API de desenvolvimento |
+| `main` | `https://smartway.devopsenac.com/api` | Automático após testes e scan | API de produção |
 
-Os dois ambientes foram ativados e validados em 10/12: consulte o [recibo da implantação](docs/deploy-2026-12-10.md).
+Os gatilhos da tabela pertencem aos repositórios de backend e frontend. Aqui, a CI de
+infraestrutura valida o Terraform; mudanças de fundação passam por um plano próprio.
+O merge de um PR gera um push na branch de destino e inicia o fluxo correspondente.
+PRs e features do backend executam as verificações sem deploy em produção.
+Os APKs são arquivos de instalação Android distribuídos pelos Artifacts do Actions;
+tags de versão do frontend também publicam uma Release. A AWS hospeda a API e o banco.
 
-Siga [o roteiro de retomada](docs/retomada-producao.md), incluindo pendências, comandos e validações.
-O relatório [de segurança anterior](docs/security-scan-2026-12-10.json) registra 33 achados na
-versão antiga. A nova API usa Spring Boot 4.0.10/Jackson 3; o bootstrap usa somente o cliente
-PostgreSQL em Alpine. Ambas as novas imagens passaram sem HIGH/CRITICAL, com integração local
-real ao PostgreSQL. O publicador e a CI continuam bloqueando esses achados.
-Os digests e hashes de origem aprovados estão no [novo relatório](docs/security-scan-approved-2026-12-10.json).
+O deploy usa a imagem aprovada pelo scan, publicada no ECR por digest imutável.
+A CI autentica na AWS por OIDC, revisa o plano Terraform e atualiza somente a imagem
+e a revisão do serviço. Depois do rollout, confere a revisão esperada do ECS e a API por HTTPS.
+Banco, rede, IAM e demais configurações exigem uma operação própria.
 
-| Root Terraform | Responsabilidade / chave de state |
+## Repositórios
+
+| Repositório | Responsabilidade |
 | --- | --- |
-| `bootstrap` | Bucket protegido / `bootstrap/terraform.tfstate` |
-| `environments/shared-network` | VPC, subnets e endpoints / `shared-network/terraform.tfstate` |
-| `environments/develop` | Recursos exclusivos de develop / `develop/terraform.tfstate` |
-| `environments/production` | Recursos exclusivos de produção / `production/terraform.tfstate` |
+| [smartway-infra-config](https://github.com/WayMakers-Hackaton/smartway-infra-config) | Terraform, actions de deploy e scripts de operação |
+| [smartway-backend](https://github.com/WayMakers-Hackaton/smartway-backend) | API Java, regras de negócio e inicialização do schema |
+| [smartway-frontend](https://github.com/WayMakers-Hackaton/smartway-frontend) | Aplicativo Flutter e geração dos APKs |
 
-A rede deve existir antes dos ambientes. Cada ambiente lê seus outputs via remote state; não cria
-outra VPC. O bucket de state, a zona DNS e o certificado compartilhados não fazem parte do teardown
-dos ambientes. Tfvars locais e credenciais nunca são versionados; exemplos estão em cada root.
+## Estrutura da infraestrutura
 
-## Desenvolvimento e validação
+| Diretório | Responsabilidade | Chave do state |
+| --- | --- | --- |
+| `bootstrap/` | Bucket protegido para states e planos | `bootstrap/terraform.tfstate` |
+| `bootstrap/ci-develop/` | Role OIDC de deploy em desenvolvimento | `ci-develop/terraform.tfstate` |
+| `bootstrap/ci-production/` | Role OIDC de deploy em produção | `ci-production/terraform.tfstate` |
+| `environments/shared-network/` | VPC, subnets e endpoints compartilhados | `shared-network/terraform.tfstate` |
+| `environments/develop/` | Recursos exclusivos de desenvolvimento | `develop/terraform.tfstate` |
+| `environments/production/` | Recursos exclusivos de produção | `production/terraform.tfstate` |
+| `modules/` | Componentes reutilizáveis do Terraform | Definido pelo root consumidor |
+| `scripts/` | Publicação, validação e operação | — |
+
+A rede deve existir antes dos ambientes. Cada ambiente lê seus outputs pelo remote state.
+Os exemplos de configuração ficam em cada root; credenciais, inputs locais, states e planos
+permanecem fora do Git.
+
+## Executar localmente
+
+Requer Docker com Compose e o checkout do backend ao lado deste repositório.
 
 ```bash
 cp .env.example .env
-# Defina uma senha local exclusiva.
+# Defina DB_PASSWORD no .env antes de subir os containers.
 docker compose --profile backend up --build -d --wait
-# down preserva o volume do banco.
-docker compose down
-terraform fmt -check -recursive
-# Em cada root, init -backend=false -lockfile=readonly, validate e terraform test.
 ```
 
-`BACKEND_CONTEXT` pode selecionar outro checkout. `scripts/verify-mvp-local.py` testa bootstrap
-idempotente, API, CORS, role limitada e diretório temporário sem root em containers descartáveis.
-Os testes Terraform usam AWS simulado; não provisionam recursos nem comprovam permissões da conta.
+A API local responde em `http://localhost:8080/api` e o PostgreSQL fica acessível
+somente pelo loopback da máquina. `BACKEND_CONTEXT` permite escolher outro checkout
+do backend. Para parar preservando os dados locais:
 
-- [Arquitetura](docs/arquitetura.md)
-- [Bootstrap e deploy](docs/bootstrap-deploy.md)
-- [Contrato com o backend](docs/integracao-backend.md)
-- [Operação, backup e rollback](docs/operacao.md)
-- [CI e IAM](docs/ci-iam.md)
-- [Pipelines de CI e deploy develop](docs/pipelines.md)
-- [Custos e capacidade](docs/custos.md)
-- [Teste AWS anterior, histórico](docs/teste-aws-2026-12-09.md)
+```bash
+docker compose down
+```
+
+## Validar alterações
+
+Requer Terraform **1.17.1** e Python 3. Operações reais na conta também usam AWS CLI,
+Docker e `jq`.
+
+```bash
+terraform fmt -check -recursive
+python3 -m unittest discover -s tests -p 'test_*.py'
+
+# Exemplo sem backend remoto nem criação de recursos AWS:
+terraform -chdir=environments/production init -backend=false -lockfile=readonly
+terraform -chdir=environments/production validate
+terraform -chdir=environments/production test
+```
+
+A CI valida os scripts e todos os roots, com testes de plano usando AWS simulado.
+Os testes não substituem a verificação de permissões e do serviço após um deploy real.
+
+## Operar um ambiente existente
+
+O fluxo habitual de entrega fica nas pipelines do backend. Para mudanças de infraestrutura,
+use o root do ambiente, o backend remoto e os inputs locais atualizados:
+
+```bash
+terraform -chdir=environments/production init -lockfile=readonly -backend-config=backend.tfbackend
+terraform -chdir=environments/production plan -out=review.tfplan
+# Revise as alterações antes de aplicar o mesmo plano salvo.
+terraform -chdir=environments/production apply review.tfplan
+python3 scripts/verify-service.py environments/production
+python3 scripts/smoke-api.py https://smartway.devopsenac.com
+```
+
+Após um deploy da CI, sincronize o digest nos inputs locais antes de gerar outro plano.
+O verificador HTTP usa somente leituras por padrão. Roles de CI, rede compartilhada e bucket
+de state têm roots separados, mantidos pelo operador.
+
+## Limites do MVP
+
+- Uma tarefa ECS e RDS Single-AZ por ambiente; o rollout pode causar breve indisponibilidade.
+- API pública sem autenticação; aplicativos Android nativos não dependem de CORS.
+- Banco privado e criptografado, backups de sete dias e proteção contra exclusão.
+- WAF disponível no Terraform e desativado na configuração atual.
+- Alarmes sem canal SNS habilitado não enviam notificações externas.
+
+Os detalhes de rede, segurança, dados e recuperação estão em [Arquitetura](docs/arquitetura.md).

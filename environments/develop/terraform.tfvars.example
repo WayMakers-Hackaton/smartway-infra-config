@@ -17,7 +17,7 @@ backup_retention          = 7
 deletion_protection       = true
 skip_final_snapshot       = false
 final_snapshot_identifier = "REPLACE_WITH_UNIQUE_FINAL_SNAPSHOT_NAME"
-# Set enable_ci only after reviewing docs/ci-iam.md.
+# Set enable_ci only after reviewing docs/arquitetura.md.
 enable_ci = false
 
 # Enable only after successful private migration task.
