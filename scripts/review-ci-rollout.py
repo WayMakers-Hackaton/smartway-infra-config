@@ -46,7 +46,17 @@ def main():
                 if before.get(key) != after.get(key):
                     raise SystemExit('Task configuration changed: ' + key)
             ignored = {'arn', 'arn_without_revision', 'revision', 'id', 'container_definitions', 'skip_destroy'}
-            if {k: v for k, v in before.items() if k not in ignored} != {k: v for k, v in after.items() if k not in ignored}:
+            old_settings = {k: v for k, v in before.items() if k not in ignored}
+            new_settings = {k: v for k, v in after.items() if k not in ignored}
+            # AWS returns empty strings/maps for unset optional settings. A fresh
+            # registration also computes the default (disabled) fault injection.
+            for settings in (old_settings, new_settings):
+                for key in ('ipc_mode', 'pid_mode'):
+                    settings[key] = settings.get(key) or None
+                settings['tags'] = settings.get('tags') or {}
+            if before.get('enable_fault_injection') is False and change.get('after_unknown', {}).get('enable_fault_injection') is True:
+                new_settings['enable_fault_injection'] = False
+            if old_settings != new_settings:
                 raise SystemExit('Task settings changed beyond the API image')
             previous, proposed = json.loads(before['container_definitions']), json.loads(after['container_definitions'])
             if len(previous) != 1 or len(proposed) != 1 or proposed[0]['name'] != 'api':

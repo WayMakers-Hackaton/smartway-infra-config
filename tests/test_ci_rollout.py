@@ -62,6 +62,22 @@ class RolloutReview(unittest.TestCase):
         document['resource_changes'][0]['change']['after']['family'] = 'other-application'
         with self.assertRaises(SystemExit): self.check_document(document)
 
+    def test_accepts_provider_defaults_during_production_task_replacement(self):
+        document = fixture()
+        document['variables']['environment']['value'] = 'production'
+        change = document['resource_changes'][0]['change']
+        change['before'].update(ipc_mode='', pid_mode='', tags={}, enable_fault_injection=False)
+        change['after'].update(ipc_mode=None, pid_mode=None, tags=None, enable_fault_injection=None)
+        change['after_unknown'] = {'enable_fault_injection': True}
+        self.check_document(document, 'production')
+
+    def test_rejects_explicitly_enabling_fault_injection(self):
+        document = fixture()
+        change = document['resource_changes'][0]['change']
+        change['before']['enable_fault_injection'] = False
+        change['after']['enable_fault_injection'] = True
+        with self.assertRaises(SystemExit): self.check_document(document)
+
     def test_rejects_circuit_breaker_change_in_production(self):
         document = fixture()
         document['variables']['environment']['value'] = 'production'
