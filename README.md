@@ -106,12 +106,4 @@ Após um deploy da CI, sincronize o digest nos inputs locais antes de gerar outr
 O verificador HTTP usa somente leituras por padrão. Roles de CI, rede compartilhada e bucket
 de state têm roots separados, mantidos pelo operador.
 
-## Limites do MVP
-
-- Uma tarefa ECS e RDS Single-AZ por ambiente; o rollout pode causar breve indisponibilidade.
-- API pública sem autenticação; aplicativos Android nativos não dependem de CORS.
-- Banco privado e criptografado, backups de sete dias e proteção contra exclusão.
-- WAF disponível no Terraform e desativado na configuração atual.
-- Alarmes sem canal SNS habilitado não enviam notificações externas.
-
 Os detalhes de rede, segurança, dados e recuperação estão em [Arquitetura](docs/arquitetura.md).
