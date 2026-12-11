@@ -4,6 +4,10 @@ A implantação atual de CI/deploy develop usa a action privada e o root separad
 [pipelines.md](pipelines.md). As seções abaixo descrevem também os workflows manuais e a evolução
 futura de plan/apply por Environment; não concedem acesso de produção à role develop.
 
+O deploy automático de produção usa um Environment e uma role separados, gerenciados em
+`bootstrap/ci-production`, conforme [production-ci.md](production-ci.md). Essa configuração
+não concede permissões de produção à role develop nem poderes de provisionamento à CI.
+
 Workflows deste repo: validate.yml, plan.yml e apply.yml. Não existem workflows de build do
 backend ou frontend aqui. Plan/deploy só funcionam após entrega das imagens e bootstrap do banco (ou migração no modo futuro).
 

@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        directory: [bootstrap, bootstrap/ci-develop, environments/shared-network, environments/develop, environments/production]
+        directory: [bootstrap, bootstrap/ci-develop, bootstrap/ci-production, environments/shared-network, environments/develop, environments/production]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
@@ -31,6 +31,6 @@ jobs:
       - run: terraform validate
         working-directory: ${{ matrix.directory }}
       - name: Plan-only infrastructure tests with mock AWS
-        if: startsWith(matrix.directory, 'environments/')
+        if: startsWith(matrix.directory, 'environments/') || matrix.directory == 'bootstrap/ci-production'
         run: terraform test
         working-directory: ${{ matrix.directory }}
